@@ -4343,3 +4343,50 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 **没做（本轮边界）**
 - 43123 的文案「多半是邮箱地址写错了」对 QQ SMTP 风控/认证失败也生效，不准确；单独议题未动。
 - 登录限流仍按用户名（`loginFailures` key=username）且永不衰减（内存计数，只在登录成功时清零）——是有意防撞库，这轮没碰。
+
+## 2026-12-22 03:00｜resource 接入北冥云盘文件后端（DRIVE_NODE）
+
+背景：resource 之前只有 Cloudreve 分享和外部直链。花蝉决定文件实体收进北冥云盘（`beiming-drive`），
+官网只做资源主体（标题/分类/版本/审核/可见性/下载统计/审计），云盘当纯文件后端。
+
+**两仓同一分支 `feat/resource-drive-backend`**：官网 `23ac1b9`、云盘 `8b7df49` + `1620dad` + `964e3e5`。
+
+**契约**（`docs/api-reference.md` resource 的 drive 章节；云盘侧 `docs/internal-api.md`）
+- 内部认证：`METHOD\nPATH\nrequestId\ntimestamp` 的 HMAC-SHA256，密钥 `DRIVE_INTERNAL_SECRET`，
+  未配置双向都拒绝启动/明确报错，不给默认值。
+- 绑定语义是「云盘里哪个账号 + 哪条库根」，`resource_drive_bindings` 单行表。验证失败**不覆盖旧绑定**。
+- 票据 TTL 300 秒，`downloadUrl` 固定是**同域相对路径** `/files/dl/{token}`；同一张票可重复用（Range 复用）。
+- 下载票之前先判可见性，不通过不调云盘；云盘不做第二套成员判定。
+
+**关键坑（都踩了才过）**
+1. `docker-compose.yml` 里写 `RESOURCE_DRIVE_INTERNAL_SECRET: ${VAR:-}` 会用空串覆盖 `env_file` 的值
+   ——宿主机 shell 没这变量，容器里就是空密钥，绑定接口 502/46642。**密钥只在 `compose.local.env` 配，
+   `environment:` 一个字都别写。**
+2. 前端容器原来 `COPY container/StaticFileServer.class`（仓库里的预编译字节码）。改了 java 源码不重编译，
+   容器继续跑旧逻辑：加了 `/files/` 反代，请求还是掉进 `serveStatic` 回 `index.html`，
+   表现是「下载拿到 200 的 HTML，3231 字节」。已改成构建期 `javac`（用本地已有的
+   `maven:3.9-eclipse-temurin-21` 做 build 阶段，`eclipse-temurin:21-jdk-alpine` 本地没有、拉取超时）。
+   另外镜像换了容器不一定重建，要 `--force-recreate`。
+3. 验收脚本里带中文的请求体必须写成 UTF-8 文件 + `curl --data-binary @file`：MSYS bash 会把命令行
+   中文按 GBK 传给 curl，服务端 JSON 解析炸成 `Invalid UTF-8 start byte 0xbb`，包成 500/51600，
+   堆栈里完全看不出跟中文有关。文件路径还得 `cygpath -m`，否则原生 curl 读不到 `/tmp/...`。
+4. `curl -w '%{size_download}'` 配 `-o /dev/null` 在 Git Bash 里会报 exit 23 并给出假的 `0`
+   ——限速验收因此误判过一次。改成写文件再 `wc -c`。
+5. 绑定账号必须是云盘**普通 USER**：`BandwidthService` 对管理员直接 `return 0`（不限速），
+   拿 `admin@beiming.local` 绑永远验不出限速。
+
+**测试**
+- 官网后端全量 **1022 tests / 0 fail**（含新增 `ResourceDriveIntegrationTest` 4 例：假云盘真验 HMAC、
+  绑定失败不覆盖、DRIVE_NODE 版本解析节点、列集回归、限速透传）。
+- 前端 `vitest` **593/593**、`npm run build` 通过。
+- 云盘后端 **28/28**（含 `InternalApiContractTest` 6 例）。
+- 路由总数守卫 211 → 216（新增五条 drive 后台接口）。
+
+**真容器验收**（五容器全 healthy，脚本 `.local-docs/verify-resource-drive.sh`，本地不提交）
+- 绑定落库 → 非法库根 422 且旧值原样保留 → 建 DRIVE_NODE 版本解析出 `driveNodeId=57` →
+  发布 → 匿名拿到 `/files/dl/{token}` → 整份下载 200 + `Accept-Ranges: bytes` + 41943040 字节 →
+  `Range: bytes=0-99` → 206 + `Content-Range` + 100 字节 → `downloads` +1 →
+  审计不含票据与密钥 → 限速 64KB/s 生效（不限速 3s 吐 1048576 字节，限速后 3s 只吐 253541）。
+
+**部署前提**：`beiming-shared` 外部网络（官网 compose 创建，云盘声明 external），
+官网 `backend`/`frontend` 与云盘 `app` 都接入；前端静态服务器反代 `/files/` → `http://drive-app:8140`。
