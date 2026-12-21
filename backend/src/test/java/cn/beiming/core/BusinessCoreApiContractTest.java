@@ -217,9 +217,12 @@ class BusinessCoreApiContractTest {
         // 198 → 199：个人数据导出 GET /api/v1/me/data-export（2026-12-13）。
         // 199 → 206：站内私信七条（会话列表/开会话/消息列表/发消息/已读/屏蔽/未读数，2026-12-13）。
         // 206 → 211：关注关系五条（我关注的/我的粉丝/关注/取关/成员关系摘要，2026-12-16）。
+        // 211 → 216：resource 接入北冥云盘文件后端五条（2026-12-21）——
+        //   GET/PUT /resources/admin/drive-binding、POST /resources/admin/drive-binding/verify、
+        //   GET/PUT /resources/admin/drive-download-limit。
         // 注意：本 context 只扫 core/auth/profile/notification/content/serverstatus/resource/admin，
         // 不含 exam —— 剔除考核资格端点不在这里计数，别跟着加。
-        assertThat(apiRouteMappings).isEqualTo(211);
+        assertThat(apiRouteMappings).isEqualTo(216);
         assertThat(apiRoutes).contains(
                 "/api/v1/auth/me",
                 "/api/v1/auth/me/profile",

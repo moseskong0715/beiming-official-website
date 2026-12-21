@@ -851,7 +851,7 @@ PostgreSQL 是 `server-status` 正式持久化验收依据。成功写接口必�
 
 `resource` 由 `business-core` 承载，路径前缀为 `/api/v1/resources`，负责玩家资源下载、资源分类、版本、Cloudreve 分享链接、下载权限、资源状态、下载记录和资源审计。公开读取接口不要求登录；需要下载 `AUTHENTICATED`、`MEMBER_ONLY` 或 `ADMIN_ONLY` 可见资源时分别要求登录、成员档案状态为 `ACTIVE` 或 `INACTIVE`、以及 `ADMIN` 或 `OWNER`；后台读取接口要求 `HELPER`、`ADMIN` 或 `OWNER`；后台写接口、审计读取和运维摘要要求 `ADMIN` 或 `OWNER`。`resource` 只能使用认证上下文、profile 成员快照、notification 投递摘要和 Cloudreve 分享快照，不得直接读取 auth、profile、notification、content、server-status、ops-control 或节点守护进程数据库，不得执行后台服务器文件管理、终端命令、容器操作或真实节点控制。
 
-资源类型包括 `CLIENT_PACK`、`RESOURCE_PACK`、`SHADER_PACK`、`MAP_FILE`、`RULE_DOCUMENT`、`ACTIVITY_RESOURCE`、`GUIDE_ATTACHMENT` 和 `OTHER`。资源可见性包括 `PUBLIC`、`AUTHENTICATED`、`MEMBER_ONLY` 和 `ADMIN_ONLY`。资源状态包括 `DRAFT`、`PENDING_REVIEW`、`APPROVED`、`REJECTED`、`NEEDS_CHANGES`、`PUBLISHED`、`OFFLINE`、`ARCHIVED` 和 `DELETED`。版本状态包括 `ENABLED`、`DISABLED` 和 `ARCHIVED`。下载入口状态包括 `ACTIVE`、`DISABLED`、`EXPIRED` 和 `UNAVAILABLE`。下载 provider 包括 `CLOUDREVE_SHARE` 和 `EXTERNAL_URL`。Cloudreve 降级模式包括正常、可用旧快照、不可用和超时；可用旧快照时响应返回 `degraded=true`、`stale=true` 和 `degradeReasons`，不可用或超时分别返回依赖错误。
+资源类型包括 `CLIENT_PACK`、`RESOURCE_PACK`、`SHADER_PACK`、`MAP_FILE`、`RULE_DOCUMENT`、`ACTIVITY_RESOURCE`、`GUIDE_ATTACHMENT` 和 `OTHER`。资源可见性包括 `PUBLIC`、`AUTHENTICATED`、`MEMBER_ONLY` 和 `ADMIN_ONLY`。资源状态包括 `DRAFT`、`PENDING_REVIEW`、`APPROVED`、`REJECTED`、`NEEDS_CHANGES`、`PUBLISHED`、`OFFLINE`、`ARCHIVED` 和 `DELETED`。版本状态包括 `ENABLED`、`DISABLED` 和 `ARCHIVED`。下载入口状态包括 `ACTIVE`、`DISABLED`、`EXPIRED` 和 `UNAVAILABLE`。下载 provider 包括 `CLOUDREVE_SHARE`、`EXTERNAL_URL` 和 `DRIVE_NODE`。Cloudreve 降级模式包括正常、可用旧快照、不可用和超时；可用旧快照时响应返回 `degraded=true`、`stale=true` 和 `degradeReasons`，不可用或超时分别返回依赖错误。`DRIVE_NODE` 表示文件实体存放在北冥云盘（`beiming-drive`）的共享目录树里，`resource` 只在本地保存入口元数据（节点 id、节点路径、库根路径），下载票据由云盘内部接口按需签发。
 
 资源状态流转规则为：`DRAFT`、`REJECTED` 和 `NEEDS_CHANGES` 可提交为 `PENDING_REVIEW`；`PENDING_REVIEW` 可转 `APPROVED`、`REJECTED` 或 `NEEDS_CHANGES`；`APPROVED` 和 `OFFLINE` 可发布为 `PUBLISHED`；`PUBLISHED` 可转 `OFFLINE`；`DRAFT`、`REJECTED`、`NEEDS_CHANGES` 和 `OFFLINE` 可转 `ARCHIVED` 或 `DELETED`；`ARCHIVED` 和 `DELETED` 为终态。重复提交审核、重复审核同一结果、重复发布、重复下线、重复归档或重复删除在状态已满足时返回当前状态，不得破坏已有响应格式。发布必须存在至少一个 `ENABLED` 且下载入口 `ACTIVE` 的版本，否则返回状态冲突。
 
@@ -890,6 +890,33 @@ PostgreSQL 是 `resource` 正式持久化验收依据。成功写接口必须经
 验收口径：**不能靠「写 → 读」**（不重启时内存里是对的，测试会假绿）。必须断言 `loadAll()` 读回的字段集包含上述全部列（`containsKey` 而非「非空」——部分列当前在内存里没有写入点、值恒为 `null`，但漏读它们会埋下同一个坑），并对内存里确有值的列断言原样读回；再加一条行为断言：可见窗口外的资源在一次全表重写 + `bootstrap()` 重启读回之后，仍然不得出现在公开列表。回归测试见 `ResourceReloadColumnCoverageIntegrationTest`。
 
 `row_to_json()` 拼出的 `timestamptz` 是 `+00:00` 形式，而其余时间列走 `Instant` 输出 `Z`；内存里只允许存在一种时间格式，读回时必须统一归一（`normalizeIso`）。
+
+### drive 文件后端（DRIVE_NODE，2026-12-21 定）
+
+文件实体放在北冥云盘（`beiming-drive`）的共享目录树里，资源主数据仍归 `resource`。用户全程只看官网：不出现云盘域名、账号或界面。
+
+**provider 与入口字段**：`provider=DRIVE_NODE` 时 `downloadEntry` 不要求 `shareUrl`/`url`，必须带 `driveNodePath`（云盘全站绝对路径，`/` 开头，无 `..`、无反斜杠和控制字符）；写入时 `resource` 调用云盘内部 `POST /verify` 解析为节点，把 `driveNodeId` 写入入口记录（客户端可不传；传了但和解析结果不一致返回 `400/40001`）。云盘节点必须是 `READY` 的文件，路径不存在、对绑定账号不可下载、或目标是目录返回 `422/43618`。后台入口响应额外返回 `driveNodePath`、`driveNodeId`。`CLOUDREVE_SHARE` 与 `EXTERNAL_URL` 的既有字段与校验不变；`DRIVE_NODE` 入口不参与 Cloudreve 降级（`degraded=false`、`stale=false`、`degradeReasons=[]`）。
+
+**库根绑定**：云盘侧有一个普通 `USER` 账号，对库根目录有 `can_browse`/`can_download`；绑定记录在 `resource_drive_bindings`（单行），字段 `ownerEmail`、`rootPath`、`rootNodeId`、`status`（`ACTIVE`|`INVALID`）、`lastVerifiedAt`、`updatedBy`、`updatedAt`。绑定接口：
+
+- `GET /api/v1/resources/admin/drive-binding`：`HELPER`/`ADMIN`/`OWNER` 可读；返回 `configured`、`ownerEmail`、`rootPath`、`rootNodeId`、`status`、`lastVerifiedAt`、`updatedBy`、`updatedAt`。未绑定时 `configured=false`，其余字段为 `null`。响应不得包含任何内部密钥或云盘登录凭据。
+- `PUT /api/v1/resources/admin/drive-binding`：仅 `OWNER`；请求字段 `ownerEmail`、`rootPath`、`reason`，成功返回绑定详情并记录 `RESOURCE_DRIVE_BINDING_UPDATED`。先到云盘 `POST /verify` 验证账号存在且对库根有 `can_browse`+`can_download`，验证失败时旧绑定原样保留、不落库。`reason` 必填。
+- `POST /api/v1/resources/admin/drive-binding/verify`：`ADMIN`/`OWNER`；请求字段 `reason`，重新验证已有绑定账号与库根，成功写 `lastVerifiedAt` 并把 `status` 置 `ACTIVE`，失败把 `status` 置 `INVALID` 返回 `409/43617`（不抛依赖错误之外的异常），记录 `RESOURCE_DRIVE_BINDING_VERIFIED`。未绑定返回 `409/43617`。
+
+**下载票据**：`POST /{resourceId}/versions/{versionId}/download` 命中 `DRIVE_NODE` 入口时，`resource` 先查绑定（未配置或 `INVALID` → `409/43617`），再以内部签名调用云盘 `POST /nodes/{nodeId}/ticket`（有效期 300 秒），把返回的 `downloadPath` 原样作为 `downloadUrl` 返回——**同域相对路径 `/files/dl/{token}`**，浏览器只解析官网域名，不得出现云盘主机名或端口。票据 `expiresAt` 用云盘返回值，`createdAt` 为官网当前时间。下载计数、`RESOURCE_DOWNLOADED` 审计、幂等（`resource.download.create`）与 `AUTHENTICATED`/`MEMBER_ONLY`/`ADMIN_ONLY` 四档可见性判定全部不变，且发生在换票据之前——可见性不通过不调用云盘。`MEMBER_ONLY` 的成员判定只在官网做，云盘侧不做第二套成员判定（内部签名有效即视为官网已授权）。同一票据 TTL 内可重复使用（Range 分段请求要复用），过期后 `/files/dl/{token}` 返回 `404/43000`。
+
+**限速**：`/files/dl/{token}` 走云盘全站默认限速（`drv_setting.default_download_kbps`，单位 KB/s，默认 `1229` 即 1.2 MiB/s），`resource` 侧不重复限速，也不把限速值写进票据。官网后台提供调整入口，管理员不必直接接触云盘：
+
+- `GET /api/v1/resources/admin/drive-download-limit`：`HELPER`/`ADMIN`/`OWNER` 可读；返回 `kbps`（KB/s，0 = 不限）、`updatedAt`。云盘不可用返回 `502/46640`，超时 `504/46641`。
+- `PUT /api/v1/resources/admin/drive-download-limit`：`ADMIN`/`OWNER`；请求字段 `kbps`（整数 `0..1048576`）和 `reason`（必填），成功记录 `RESOURCE_DRIVE_DOWNLOAD_LIMIT_UPDATED` 审计并立即对下一次下载生效、无需重启。非法值返回 `400/40001`。
+
+云盘自身另有管理接口 `GET|PUT /api/v1/admin/settings/download-limit`（仅云盘 `ADMIN`/`SUPER_ADMIN`），供超管直接使用。
+
+**错误码（本节新增）**：云盘不可用 `502/46640`，云盘超时 `504/46641`，云盘内部签名被拒 `502/46642`，云盘响应结构不兼容 `502/46643`，云盘节点不可用（已删除/已进回收站/不再是文件）`409/43616`，绑定未配置或已失效 `409/43617`，库根或节点路径不存在、无权限或为目录 `422/43618`。这些错误只在写入 `DRIVE_NODE` 入口、换票据或调整限速时出现；公开列表、公开详情、版本列表仍照常返回，不因云盘不可用而整体失败。
+
+**持久化**：`resource_download_entries` 新增 `drive_node_path`、`drive_node_id` 两列，`loadAll()` 必须同时读回（列集不变量同上），否则一次全表重写就把节点信息洗成 `null`。`provider` 的 CHECK 白名单必须包含 `DRIVE_NODE`。V56 清空存量资源数据（`resource_download_records`、`resource_download_entries`、`resource_versions`、`resource_items` 与 `resource.*` 幂等记录），保留 `resource_categories` 与绑定。
+
+**验收口径**：真容器（`beiming-postgres`、`beiming-backend`、`beiming-frontend`、`drive-postgres`、`drive-app` 全部 healthy）下：建资源→建 `DRIVE_NODE` 版本（带 path）→发布→匿名下载拿 `/files/dl/{token}`→`GET` 返回 200 且 `Accept-Ranges: bytes`、`Range: bytes=0-99` 返回 206 + `Content-Range`→公开列表/详情 `downloads` 加 1→审计 `RESOURCE_DOWNLOADED` 不含 token 与内部密钥→换绑定账号后旧绑定验证失败时不覆盖→`PUT download-limit` 改值后下一次下载速率随之变化。
 
 ## admin 模块接口
 

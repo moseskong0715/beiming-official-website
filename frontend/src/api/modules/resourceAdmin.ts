@@ -98,7 +98,9 @@ export async function createResourceVersion(
     versionName: string
     provider: string
     status: string
-    url: string
+    /** CLOUDREVE_SHARE / EXTERNAL_URL 用 url；DRIVE_NODE 用 driveNodePath。 */
+    url?: string
+    driveNodePath?: string
     changelog?: string
     reason: string
   },
@@ -108,7 +110,9 @@ export async function createResourceVersion(
     downloadEntry: {
       provider: payload.provider,
       status: payload.status,
-      url: payload.url,
+      ...(payload.provider === 'DRIVE_NODE'
+        ? { driveNodePath: payload.driveNodePath }
+        : { url: payload.url }),
     },
     ...(payload.changelog ? { changelog: payload.changelog } : {}),
     reason: payload.reason,

@@ -12,6 +12,11 @@ const h = vi.hoisted(() => ({
   listResourceVersions: vi.fn(),
   createResourceVersion: vi.fn(),
   setResourceVersionEnabled: vi.fn(),
+  getDriveBinding: vi.fn(),
+  getDriveDownloadLimit: vi.fn(),
+  updateDriveBinding: vi.fn(),
+  verifyDriveBinding: vi.fn(),
+  setDriveDownloadLimit: vi.fn(),
   role: { value: 'ADMIN' as string },
 }))
 
@@ -21,6 +26,14 @@ vi.mock('../../api/modules/resourceAdmin', () => ({
   listResourceVersions: h.listResourceVersions,
   createResourceVersion: h.createResourceVersion,
   setResourceVersionEnabled: h.setResourceVersionEnabled,
+}))
+// 页面顶部现在有一块云盘绑定面板，也会发请求；不 mock 它测试就碰真 client。
+vi.mock('../../api/modules/resourceDrive', () => ({
+  getDriveBinding: h.getDriveBinding,
+  getDriveDownloadLimit: h.getDriveDownloadLimit,
+  updateDriveBinding: h.updateDriveBinding,
+  verifyDriveBinding: h.verifyDriveBinding,
+  setDriveDownloadLimit: h.setDriveDownloadLimit,
 }))
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => {
@@ -65,6 +78,13 @@ beforeEach(() => {
   h.createResourceVersion.mockReset()
   h.setResourceVersionEnabled.mockReset()
   h.role.value = 'ADMIN'
+  h.getDriveBinding.mockReset()
+  h.getDriveDownloadLimit.mockReset()
+  h.updateDriveBinding.mockReset()
+  h.verifyDriveBinding.mockReset()
+  h.setDriveDownloadLimit.mockReset()
+  h.getDriveBinding.mockResolvedValue({ configured: false })
+  h.getDriveDownloadLimit.mockResolvedValue({ kbps: 1229 })
   h.listAdminResources.mockResolvedValue({ items: [pending], page: 1, pageSize: 20, total: 1 })
   h.listResourceVersions.mockResolvedValue([])
   h.transitionResource.mockResolvedValue({ ...pending, status: 'APPROVED' })
@@ -86,8 +106,9 @@ describe('资源管理', () => {
     await screen.findByText('认证说明')
     fireEvent.click(screen.getByRole('button', { name: /认证说明/ }))
 
-    const inputs = screen.getAllByRole('textbox')
-    fireEvent.change(inputs[0], { target: { value: '内容没问题' } })
+    fireEvent.change(screen.getByLabelText('处理说明（只进审计）'), {
+      target: { value: '内容没问题' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '审核通过' }))
 
     expect(await screen.findByText('审核意见必填，作者能看到这段话。')).toBeTruthy()
@@ -99,9 +120,12 @@ describe('资源管理', () => {
     await screen.findByText('认证说明')
     fireEvent.click(screen.getByRole('button', { name: /认证说明/ }))
 
-    const inputs = screen.getAllByRole('textbox')
-    fireEvent.change(inputs[0], { target: { value: '内容没问题' } })
-    fireEvent.change(inputs[1], { target: { value: '说明写得很清楚' } })
+    fireEvent.change(screen.getByLabelText('处理说明（只进审计）'), {
+      target: { value: '内容没问题' },
+    })
+    fireEvent.change(screen.getByLabelText('审核意见（作者可见，必填）'), {
+      target: { value: '说明写得很清楚' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '审核通过' }))
 
     await waitFor(() => expect(h.transitionResource).toHaveBeenCalledTimes(1))

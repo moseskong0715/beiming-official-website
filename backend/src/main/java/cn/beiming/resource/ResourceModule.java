@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,8 +49,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Configuration
 class ResourceModule {
     @Bean
-    ResourceStore resourceStore(ResourcePersistence resourcePersistence) {
-        ResourceStore store = new ResourceStore(resourcePersistence);
+    ResourceStore resourceStore(ResourcePersistence resourcePersistence, DriveClient driveClient) {
+        ResourceStore store = new ResourceStore(resourcePersistence, driveClient);
         store.bootstrap();
         return store;
     }
@@ -125,6 +126,22 @@ interface ResourcePersistence {
      * 没有持久化后端时返回空 Map，调用方把缺失当 0。
      */
     Map<String, Long> downloadCounts();
+
+    /**
+     * 读回云盘库根绑定（单行）；未绑定返回 null。
+     *
+     * <p>绑定不走 {@code persistSnapshot} 的整表替换 —— 它是配置不是数据，
+     * 由 {@code PUT /admin/drive-binding} 单独 upsert，读回时独立查一次。
+     */
+    DriveBinding loadDriveBinding();
+
+    /** 写入（upsert）云盘库根绑定。 */
+    void saveDriveBinding(DriveBinding binding);
+}
+
+/** 云盘库根绑定（单行）。未绑定时 store 里为 null。 */
+record DriveBinding(String ownerEmail, String rootPath, Long rootNodeId,
+                    String status, String lastVerifiedAt, String updatedBy, String updatedAt) {
 }
 
 class NoopResourcePersistence implements ResourcePersistence {
@@ -149,6 +166,15 @@ class NoopResourcePersistence implements ResourcePersistence {
     @Override
     public Map<String, Long> downloadCounts() {
         return Map.of();
+    }
+
+    @Override
+    public DriveBinding loadDriveBinding() {
+        return null;
+    }
+
+    @Override
+    public void saveDriveBinding(DriveBinding binding) {
     }
 }
 
@@ -211,6 +237,41 @@ class ResourcePostgresPersistence implements ResourcePersistence {
                 (org.springframework.jdbc.core.RowCallbackHandler) result ->
                         counts.put(result.getString("resource_id"), result.getLong("total")));
         return counts;
+    }
+
+    @Override
+    public DriveBinding loadDriveBinding() {
+        java.util.List<DriveBinding> rows = jdbc.query(
+                "SELECT owner_email, root_path, root_node_id, status, last_verified_at, updated_by, updated_at " +
+                        "FROM resource_drive_bindings WHERE id = 1",
+                (result, i) -> new DriveBinding(
+                        result.getString("owner_email"),
+                        result.getString("root_path"),
+                        (Long) result.getObject("root_node_id"),
+                        result.getString("status"),
+                        instantText(result.getTimestamp("last_verified_at")),
+                        result.getString("updated_by"),
+                        instantText(result.getTimestamp("updated_at"))));
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public void saveDriveBinding(DriveBinding b) {
+        // 单行表：id 恒为 1，存在就 UPDATE，不存在就 INSERT。
+        jdbc.update("""
+                INSERT INTO resource_drive_bindings(id, owner_email, root_path, root_node_id, status,
+                                                    last_verified_at, updated_by, updated_at)
+                VALUES (1, ?, ?, ?, ?, ?, ?, now())
+                ON CONFLICT (id) DO UPDATE SET
+                    owner_email = excluded.owner_email,
+                    root_path = excluded.root_path,
+                    root_node_id = excluded.root_node_id,
+                    status = excluded.status,
+                    last_verified_at = excluded.last_verified_at,
+                    updated_by = excluded.updated_by,
+                    updated_at = now()
+                """, b.ownerEmail(), b.rootPath(), b.rootNodeId(), b.status(),
+                timestamp(b.lastVerifiedAt()), b.updatedBy());
     }
 
     @Override
@@ -322,6 +383,9 @@ class ResourcePostgresPersistence implements ResourcePersistence {
                 entry.put("adminNote", raw.get("admin_note"));
                 entry.put("lastCheckedAt", normalizeIso(raw.get("last_checked_at")));
                 entry.put("expiresAt", normalizeIso(raw.get("expires_at")));
+                // DRIVE_NODE 两列必须读回：写路径是 DELETE 全表 + 重插，漏读就会在下次任何业务写时洗成 null。
+                entry.put("driveNodePath", raw.get("drive_node_path"));
+                entry.put("driveNodeId", raw.get("drive_node_id"));
                 // key 必须叫 downloadEntry：读取端 entry(version) 取的是 version.get("downloadEntry")，
                 // 这里原来写成 "entry"，重启后内存里每个版本都没有下载入口，下载接口一律 404 43603，
                 // 但库里 resource_download_entries 明明是 ACTIVE —— 看起来像「资源没开下载」，其实是重启丢字段。
@@ -451,11 +515,13 @@ class ResourcePostgresPersistence implements ResourcePersistence {
 
     private void insertDownloadEntry(Map<String, Object> version, Map<String, Object> entry) {
         jdbc.update("""
-                INSERT INTO resource_download_entries(id, download_entry_id, resource_id, version_id, provider, status, display_name, share_url, last_checked_at, expires_at, admin_note, cloud_mode, password_required, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO resource_download_entries(id, download_entry_id, resource_id, version_id, provider, status, display_name, share_url, last_checked_at, expires_at, admin_note, cloud_mode, password_required, drive_node_path, drive_node_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, UUID.randomUUID(), text(entry, "downloadEntryId"), text(version, "resourceId"), text(version, "versionId"), text(entry, "provider"),
                 text(entry, "status"), text(entry, "displayName"), text(entry, "shareUrl"), timestamp(text(entry, "lastCheckedAt")), timestamp(text(entry, "expiresAt")),
-                text(entry, "adminNote"), text(entry, "cloudMode"), boolValue(entry.get("passwordRequired")), timestamp(text(version, "createdAt")), timestamp(text(version, "updatedAt")));
+                text(entry, "adminNote"), text(entry, "cloudMode"), boolValue(entry.get("passwordRequired")),
+                text(entry, "driveNodePath"), longValue(entry.get("driveNodeId")),
+                timestamp(text(version, "createdAt")), timestamp(text(version, "updatedAt")));
     }
 
     private void insertDownloadRecord(Map<String, Object> record) {
@@ -792,6 +858,42 @@ class ResourceController {
         return ok(store.archiveCategory(actor, categoryId, body, request));
     }
 
+    @GetMapping("/admin/drive-binding")
+    Map<String, Object> getDriveBinding(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        auth.requireAny(authorization, "HELPER", "ADMIN", "OWNER");
+        return ok(store.driveBindingView());
+    }
+
+    @PutMapping("/admin/drive-binding")
+    Map<String, Object> putDriveBinding(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                        @RequestBody Map<String, Object> body,
+                                        HttpServletRequest request) {
+        AuthUser actor = auth.requireAny(authorization, "OWNER");
+        return ok(store.updateDriveBinding(actor, body, request));
+    }
+
+    @PostMapping("/admin/drive-binding/verify")
+    Map<String, Object> verifyDriveBinding(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                           @RequestBody Map<String, Object> body,
+                                           HttpServletRequest request) {
+        AuthUser actor = auth.requireAny(authorization, "ADMIN", "OWNER");
+        return ok(store.verifyDriveBinding(actor, body, request));
+    }
+
+    @GetMapping("/admin/drive-download-limit")
+    Map<String, Object> getDriveDownloadLimit(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        auth.requireAny(authorization, "HELPER", "ADMIN", "OWNER");
+        return ok(store.downloadLimitView());
+    }
+
+    @PutMapping("/admin/drive-download-limit")
+    Map<String, Object> putDriveDownloadLimit(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                              @RequestBody Map<String, Object> body,
+                                              HttpServletRequest request) {
+        AuthUser actor = auth.requireAny(authorization, "ADMIN", "OWNER");
+        return ok(store.updateDownloadLimit(actor, body, request));
+    }
+
     @GetMapping("/admin/items/{resourceId}/audit-logs")
     Map<String, Object> auditLogs(@RequestHeader(value = "Authorization", required = false) String authorization,
                                   @PathVariable String resourceId,
@@ -850,10 +952,13 @@ class ResourceStore {
     private final List<Map<String, Object>> audits = new ArrayList<>();
     private final List<Map<String, Object>> downloadRecords = new ArrayList<>();
     private final ResourcePersistence persistence;
+    private final DriveClient driveClient;
+    private volatile DriveBinding driveBinding;
     private int idSeq = 1000;
 
-    ResourceStore(ResourcePersistence persistence) {
+    ResourceStore(ResourcePersistence persistence, DriveClient driveClient) {
         this.persistence = persistence;
+        this.driveClient = driveClient;
     }
 
     /**
@@ -870,6 +975,7 @@ class ResourceStore {
      * 没有持久化后端时 {@code loadAll()} 返回 null，保持原有的每次播种行为。
      */
     synchronized void bootstrap() {
+        driveBinding = persistence.loadDriveBinding();
         ResourcePersistence.ResourceSnapshot snapshot = persistence.loadAll();
         if (snapshot == null) {
             seed();
@@ -1088,6 +1194,9 @@ class ResourceStore {
         String cloudMode = str(entry.get("cloudMode"));
         boolean degraded = false;
         boolean stale = false;
+        if ("DRIVE_NODE".equals(entry.get("provider"))) {
+            return driveNodeDownload(user, resourceId, versionId, entry, str(body.get("clientLabel")), key, body, request);
+        }
         if ("BROKEN".equals(cloudMode)) {
             throw new ApiException(502, 46630, "cloudreve unavailable");
         }
@@ -1275,8 +1384,14 @@ class ResourceStore {
             throw new ApiException(409, 43611, "version conflict");
         }
         String id = "ver-" + (++idSeq);
-        Map<String, Object> version = version(id, versionName, "ENABLED", "ACTIVE", str(map(body.get("downloadEntry")).get("provider")), str(map(body.get("downloadEntry")).getOrDefault("shareUrl", map(body.get("downloadEntry")).get("url"))), null);
+        Map<String, Object> entryBody = map(body.get("downloadEntry"));
+        String provider = str(entryBody.get("provider"));
+        String entryUrl = str(entryBody.getOrDefault("shareUrl", entryBody.get("url")));
+        Map<String, Object> version = version(id, versionName, "ENABLED", "ACTIVE", provider, entryUrl, null);
         copyVersionFields(body, version);
+        if ("DRIVE_NODE".equals(provider)) {
+            attachDriveNode(entryBody, version);
+        }
         version.put("createdBy", actor.id());
         version.put("updatedBy", actor.id());
         addVersion(resourceId, version);
@@ -1302,7 +1417,11 @@ class ResourceStore {
         }
         validateVersionBody(body, false);
         Map<String, Object> before = snapshot(version);
+        String entryProvider = body.containsKey("downloadEntry") ? str(map(body.get("downloadEntry")).get("provider")) : null;
         copyVersionFields(body, version);
+        if ("DRIVE_NODE".equals(entryProvider)) {
+            attachDriveNode(map(body.get("downloadEntry")), version);
+        }
         version.put("updatedBy", actor.id());
         version.put("updatedAt", now());
         audit(actor, resourceId, "RESOURCE_VERSION_UPDATED", "SUCCESS", before, version, str(body.get("reason")));
@@ -1526,6 +1645,11 @@ class ResourceStore {
     private Map<String, Object> safeEntry(Map<String, Object> entry) {
         Map<String, Object> safe = new LinkedHashMap<>();
         copy(safe, entry, "downloadEntryId", "provider", "status", "displayName", "lastCheckedAt", "expiresAt");
+        // DRIVE_NODE 入口要把节点信息返回给后台（客户端录入后能看到解析到的节点 id）。
+        if ("DRIVE_NODE".equals(entry.get("provider"))) {
+            safe.put("driveNodePath", entry.get("driveNodePath"));
+            safe.put("driveNodeId", entry.get("driveNodeId"));
+        }
         safe.put("shareSnapshot", mapOf(
                 "provider", entry.get("provider"),
                 "shareUrl", entry.get("shareUrl"),
@@ -1690,10 +1814,27 @@ class ResourceStore {
         if (body.containsKey("fileSizeBytes") && intValue(body.get("fileSizeBytes"), 0) < 0) throw new ApiException(400, 40001, "invalid size");
         if (body.containsKey("downloadEntry")) {
             Map<String, Object> entry = map(body.get("downloadEntry"));
-            if (str(entry.get("provider")) == null || str(entry.get("status")) == null || (entry.get("shareUrl") == null && entry.get("url") == null)) throw new ApiException(400, 40001, "invalid entry");
-            String url = str(entry.getOrDefault("shareUrl", entry.get("url")));
-            if (!validPublicUrl(url)) throw new ApiException(400, 40001, "invalid entry url");
+            String provider = str(entry.get("provider"));
+            if (provider == null || str(entry.get("status")) == null) throw new ApiException(400, 40001, "invalid entry");
+            if ("DRIVE_NODE".equals(provider)) {
+                String drivePath = str(entry.get("driveNodePath"));
+                if (drivePath == null || drivePath.isBlank()) throw new ApiException(400, 40001, "invalid entry driveNodePath");
+                validateDrivePath(drivePath);
+            } else {
+                if (entry.get("shareUrl") == null && entry.get("url") == null) throw new ApiException(400, 40001, "invalid entry");
+                String url = str(entry.getOrDefault("shareUrl", entry.get("url")));
+                if (!validPublicUrl(url)) throw new ApiException(400, 40001, "invalid entry url");
+            }
             parseInstant(str(entry.get("expiresAt")), "expiresAt");
+        }
+    }
+
+    /** 云盘全站绝对路径：/ 开头，无 ..、反斜杠、控制字符、空段。 */
+    private void validateDrivePath(String path) {
+        if (!path.startsWith("/") || path.contains("\\") || path.contains("..")
+                || path.contains("//") || path.contains("?") || path.contains("#")
+                || path.contains("\n") || path.contains("\r") || path.length() > 1000) {
+            throw new ApiException(400, 40001, "invalid driveNodePath");
         }
     }
 
@@ -1817,6 +1958,203 @@ class ResourceStore {
         return Objects.toString(value);
     }
 
+    /**
+     * DRIVE_NODE 入口的下载：以绑定账号向云盘换短期票据，把同域相对路径 {@code /files/dl/{token}} 作为 downloadUrl。
+     *
+     * <p>可见性、版本状态、入口状态、幂等、审计、下载记录都已在 {@link #download} 里判完，
+     * 这里只负责「绑定检查 + 换票」，不重复判定。未配置或失效绑定 → {@code 409/43617}。
+     */
+    private Map<String, Object> driveNodeDownload(AuthUser user, String resourceId, String versionId,
+                                                  Map<String, Object> entry, String clientLabel,
+                                                  String key, Map<String, Object> body,
+                                                  HttpServletRequest request) {
+        DriveBinding binding = driveBinding;
+        if (binding == null || !"ACTIVE".equals(binding.status())) {
+            throw new ApiException(409, 43617, "drive binding not configured or invalid");
+        }
+        Long nodeId = longValue(entry.get("driveNodeId"));
+        if (nodeId == null) {
+            // 老数据没存 nodeId：用入口存的路径现场解析一次并回填
+            String path = str(entry.get("driveNodePath"));
+            if (path == null) throw new ApiException(409, 43617, "drive node path missing");
+            Map<String, Object> verified = driveClient.verify(binding.ownerEmail(), path, false);
+            nodeId = longValue(verified.get("nodeId"));
+            if (nodeId == null) throw new ApiException(502, 46643, "drive response missing nodeId");
+            entry.put("driveNodeId", nodeId);
+        }
+        Map<String, Object> ticketData = driveClient.ticket(binding.ownerEmail(), nodeId);
+
+        Map<String, Object> ticket = new LinkedHashMap<>();
+        ticket.put("ticketId", "ticket-" + (++idSeq));
+        ticket.put("resourceId", resourceId);
+        ticket.put("versionId", versionId);
+        ticket.put("downloadEntryId", entry.get("downloadEntryId"));
+        ticket.put("provider", "DRIVE_NODE");
+        Object downloadPath = ticketData.get("downloadPath");
+        if (downloadPath == null) throw new ApiException(502, 46643, "drive response missing downloadPath");
+        ticket.put("downloadUrl", downloadPath);
+        ticket.put("expiresAt", ticketData.get("expiresAt"));
+        ticket.put("degraded", false);
+        ticket.put("stale", false);
+        ticket.put("degradeReasons", List.of());
+        ticket.put("maskedPasswordRequired", false);
+        ticket.put("createdAt", now());
+        recordDownload(user, ticket, clientLabel, "SUCCESS");
+        audit(user, resourceId, "RESOURCE_DOWNLOADED", "SUCCESS", null, ticket, "download");
+        if (key != null) {
+            idempotent(actorId(user), "resource.download.create", key, "download:" + key, body, ticket);
+        }
+        persistWrite(request, user, resourceId, "RESOURCE_DOWNLOADED", "download",
+                "resource.download.create", key, body, ticket, 200);
+        return ticket;
+    }
+
+    /**
+     * DRIVE_NODE 入口：用绑定账号向云盘 {@code /verify} 解析路径为节点，把 driveNodePath/driveNodeId 写进入口。
+     *
+     * <p>校验口径：
+     * <ul>
+     *   <li>未配置或失效绑定 → {@code 409/43617}</li>
+     *   <li>云盘拒绝路径（不存在 / 无下载权 / 是目录）→ {@code 422/43618}</li>
+     *   <li>客户端传了 driveNodeId 但与解析结果不一致 → {@code 400/40001}</li>
+     * </ul>
+     */
+    private void attachDriveNode(Map<String, Object> entryBody, Map<String, Object> version) {
+        DriveBinding binding = driveBinding;
+        if (binding == null || !"ACTIVE".equals(binding.status())) {
+            throw new ApiException(409, 43617, "drive binding not configured or invalid");
+        }
+        String path = str(entryBody.get("driveNodePath"));
+        Map<String, Object> verified = driveClient.verify(binding.ownerEmail(), path, false);
+        Long resolved = longValue(verified.get("nodeId"));
+        if (resolved == null) throw new ApiException(502, 46643, "drive response missing nodeId");
+        Long clientNodeId = longValue(entryBody.get("driveNodeId"));
+        if (clientNodeId != null && !clientNodeId.equals(resolved)) {
+            throw new ApiException(400, 40001, "driveNodeId mismatch");
+        }
+        Object entryRaw = version.get("downloadEntry");
+        if (entryRaw instanceof Map<?, ?> m) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> entry = (Map<String, Object>) m;
+            entry.put("driveNodePath", path);
+            entry.put("driveNodeId", resolved);
+            Object size = verified.get("size");
+            if (version.get("fileSizeBytes") == null && size instanceof Number n && n.longValue() > 0) {
+                version.put("fileSizeBytes", n.longValue());
+            }
+        }
+    }
+
+    // ---------- 云盘库根绑定 ----------
+
+    Map<String, Object> driveBindingView() {
+        DriveBinding b = driveBinding;
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (b == null) {
+            data.put("configured", false);
+            data.put("ownerEmail", null);
+            data.put("rootPath", null);
+            data.put("rootNodeId", null);
+            data.put("status", null);
+            data.put("lastVerifiedAt", null);
+            data.put("updatedBy", null);
+            data.put("updatedAt", null);
+            return data;
+        }
+        data.put("configured", true);
+        data.put("ownerEmail", b.ownerEmail());
+        data.put("rootPath", b.rootPath());
+        data.put("rootNodeId", b.rootNodeId());
+        data.put("status", b.status());
+        data.put("lastVerifiedAt", b.lastVerifiedAt());
+        data.put("updatedBy", b.updatedBy());
+        data.put("updatedAt", b.updatedAt());
+        return data;
+    }
+
+    /**
+     * 更新绑定：先到云盘 {@code /verify} 验证账号存在且对库根有 can_browse+can_download，
+     * 验证失败时**旧绑定原样保留、不落库**（抛 {@code 422/43618}）。
+     */
+    synchronized Map<String, Object> updateDriveBinding(AuthUser actor, Map<String, Object> body, HttpServletRequest request) {
+        validateReason(body);
+        String ownerEmail = str(body.get("ownerEmail"));
+        String rootPath = str(body.get("rootPath"));
+        if (ownerEmail == null || ownerEmail.isBlank() || rootPath == null || rootPath.isBlank()) {
+            throw new ApiException(400, 40001, "ownerEmail and rootPath required");
+        }
+        validateDrivePath(rootPath);
+        Map<String, Object> verified = driveClient.verify(ownerEmail, rootPath, true);
+        Long rootNodeId = longValue(verified.get("nodeId"));
+        if (rootNodeId == null) throw new ApiException(502, 46643, "drive response missing nodeId");
+        DriveBinding next = new DriveBinding(ownerEmail, rootPath, rootNodeId, "ACTIVE",
+                now(), actor == null ? "system" : actor.id(), now());
+        persistence.saveDriveBinding(next);
+        driveBinding = next;
+        audit(actor, "drive-binding", "RESOURCE_DRIVE_BINDING_UPDATED", "SUCCESS", null, driveBindingView(), str(body.get("reason")));
+        Map<String, Object> result = driveBindingView();
+        persistWrite(request, actor, "drive-binding", "RESOURCE_DRIVE_BINDING_UPDATED", body.get("reason"),
+                null, null, body, result, 200);
+        return result;
+    }
+
+    /**
+     * 重新验证已有绑定：成功置 ACTIVE 并写 lastVerifiedAt；失败置 INVALID 返回 {@code 409/43617}，不抛依赖错误。
+     */
+    synchronized Map<String, Object> verifyDriveBinding(AuthUser actor, Map<String, Object> body, HttpServletRequest request) {
+        validateReason(body);
+        DriveBinding b = driveBinding;
+        if (b == null) throw new ApiException(409, 43617, "drive binding not configured");
+        String status;
+        try {
+            Map<String, Object> verified = driveClient.verify(b.ownerEmail(), b.rootPath(), true);
+            Long rootNodeId = longValue(verified.get("nodeId"));
+            if (rootNodeId == null) throw new ApiException(502, 46643, "drive response missing nodeId");
+            status = "ACTIVE";
+        } catch (ApiException e) {
+            // 只有「云盘说路径/权限不行」才判 INVALID；云盘连不上之类不该把绑定打成失效。
+            if (e.code == 43618) {
+                DriveBinding invalid = new DriveBinding(b.ownerEmail(), b.rootPath(), b.rootNodeId(),
+                        "INVALID", b.lastVerifiedAt(), actor == null ? "system" : actor.id(), now());
+                persistence.saveDriveBinding(invalid);
+                driveBinding = invalid;
+                audit(actor, "drive-binding", "RESOURCE_DRIVE_BINDING_VERIFIED", "FAILED", null, driveBindingView(), str(body.get("reason")));
+                throw new ApiException(409, 43617, "drive binding invalid");
+            }
+            throw e;
+        }
+        DriveBinding next = new DriveBinding(b.ownerEmail(), b.rootPath(), b.rootNodeId(),
+                "ACTIVE", now(), actor == null ? "system" : actor.id(), now());
+        persistence.saveDriveBinding(next);
+        driveBinding = next;
+        audit(actor, "drive-binding", "RESOURCE_DRIVE_BINDING_VERIFIED", "SUCCESS", null, driveBindingView(), str(body.get("reason")));
+        return driveBindingView();
+    }
+
+    Map<String, Object> downloadLimitView() {
+        Map<String, Object> data = driveClient.getDownloadLimit();
+        return mapOf("kbps", data.get("kbps"), "updatedAt", data.get("updatedAt"));
+    }
+
+    Map<String, Object> updateDownloadLimit(AuthUser actor, Map<String, Object> body, HttpServletRequest request) {
+        validateReason(body);
+        Object raw = body.get("kbps");
+        if (!(raw instanceof Number num) || num.doubleValue() != Math.floor(num.doubleValue())) {
+            throw new ApiException(400, 40001, "kbps must be an integer");
+        }
+        int kbps = num.intValue();
+        if (kbps < 0 || kbps > 1048576) {
+            throw new ApiException(400, 40001, "kbps out of range");
+        }
+        Map<String, Object> data = driveClient.putDownloadLimit(kbps);
+        Map<String, Object> result = mapOf("kbps", data.get("kbps"), "updatedAt", data.get("updatedAt"));
+        audit(actor, "drive-download-limit", "RESOURCE_DRIVE_DOWNLOAD_LIMIT_UPDATED", "SUCCESS",
+                null, result, str(body.get("reason")));
+        persistWrite(request, actor, "drive-download-limit", "RESOURCE_DRIVE_DOWNLOAD_LIMIT_UPDATED",
+                body.get("reason"), null, null, body, result, 200);
+        return result;
+    }
+
     private void recordDownload(AuthUser user, Map<String, Object> ticket, String clientLabel, String result) {
         downloadRecords.add(mapOf(
                 "ticketId", ticket.get("ticketId"),
@@ -1832,7 +2170,6 @@ class ResourceStore {
                 "requestId", ResourceController.currentRequestId(),
                 "createdAt", now()));
     }
-
     private Map<String, Object> snapshot(Map<String, Object> value) {
         return new LinkedHashMap<>(value);
     }
@@ -1862,6 +2199,12 @@ class ResourceStore {
         Map<String, Object> map = new LinkedHashMap<>();
         for (int i = 0; i < values.length; i += 2) map.put(values[i].toString(), values[i + 1]);
         return map;
+    }
+
+    private static Long longValue(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.longValue();
+        return Long.parseLong(value.toString());
     }
 
     private static void copy(Map<String, Object> target, Map<String, Object> source, String... keys) {

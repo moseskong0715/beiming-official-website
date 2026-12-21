@@ -138,7 +138,11 @@ export function ResourceAdminDrawer({ resourceId, onClose, onChanged }: Props) {
 
   const addVersion = () => {
     if (!versionName.trim() || !url.trim()) {
-      setError('版本号和下载地址都要填')
+      setError(
+        provider === 'DRIVE_NODE'
+          ? '版本号和云盘路径都要填'
+          : '版本号和下载地址都要填',
+      )
       return
     }
     void apply(
@@ -147,7 +151,9 @@ export function ResourceAdminDrawer({ resourceId, onClose, onChanged }: Props) {
           versionName: versionName.trim(),
           provider,
           status: 'ACTIVE',
-          url: url.trim(),
+          ...(provider === 'DRIVE_NODE'
+            ? { driveNodePath: url.trim() }
+            : { url: url.trim() }),
           changelog: changelog.trim() || undefined,
           reason: reason.trim(),
         }),
@@ -230,7 +236,7 @@ export function ResourceAdminDrawer({ resourceId, onClose, onChanged }: Props) {
                 onChange={(event) => setVersionName(event.target.value)}
                 placeholder="版本号，如 v2.1"
               />
-              {/* 数据库 resource_download_entries_provider_check 只允许这两个值，写别的会 500 */}
+              {/* 数据库 resource_download_entries_provider_check 现在允许三个值：外部直链 / Cloudreve 分享 / 北冥云盘节点 */}
               <select
                 className="rounded-sm border border-rim bg-transparent px-2 py-1 text-[12.5px]"
                 value={provider}
@@ -238,13 +244,18 @@ export function ResourceAdminDrawer({ resourceId, onClose, onChanged }: Props) {
               >
                 <option value="EXTERNAL_URL">外部直链</option>
                 <option value="CLOUDREVE_SHARE">Cloudreve 分享</option>
+                <option value="DRIVE_NODE">北冥云盘文件</option>
               </select>
             </div>
             <input
               className="w-full rounded-sm border border-rim bg-transparent px-2 py-1 text-[12.5px]"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              placeholder="下载地址 https://…"
+              placeholder={
+                provider === 'DRIVE_NODE'
+                  ? '云盘路径，如 /资源库/整合包/北冥整合包-v2.4.zip'
+                  : '下载地址 https://…'
+              }
             />
             <input
               className="w-full rounded-sm border border-rim bg-transparent px-2 py-1 text-[12.5px]"

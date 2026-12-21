@@ -29,6 +29,15 @@ services:
       # 2026-12-13：线路自动探测默认关闭（否则拿主类当配置类的单元测试会打外网），
       # 只在真实部署里显式打开。关掉这个，状态页会退回「地址已公布 · 实时状态待采集」。
       SERVER_STATUS_PROBE_ENABLED: "true"
+      # 北冥云盘文件后端（2026-12-21）：resource 模块按容器名调云盘内部接口。
+      # 只在这里写 base-url（只在容器网络里成立）。
+      # 密钥 RESOURCE_DRIVE_INTERNAL_SECRET **故意不写这一行**：environment
+      # 的优先级高于 env_file，写成 ${VAR} 或 ${VAR:-} 在宿主机没这个变量时
+      # 都会把值替换成空串，把 compose.local.env 里配好的密钥盖掉，
+      # 表现就是容器里拿到空密钥、绑定接口直接 502/46642。
+      # 不配密钥只会影响 DRIVE_NODE 相关接口，其余功能照常。
+      RESOURCE_DRIVE_BASE_URL: "http://drive-app:8140"
+    networks: [default, beiming-shared]
     ports:
       # 8135 在 2026-12-02 重启后落进了 Windows 保留段 8113-8212，映射报
       # "bind: An attempt was made to access a socket in a way forbidden by its access permissions"。
@@ -55,6 +64,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # 前端静态服务器要反代 /files/ → http://drive-app:8140（2026-12-21）
+    networks: [default, beiming-shared]
     ports:
       # 5173 原来落在 Windows 保留段 5111-5610，改成 8080；2026-12-02 重启后
       # 8080 又落进新的保留段 7993-8092，同样报 bind forbidden。
@@ -72,3 +83,10 @@ volumes:
   beiming-postgres-data:
   # 后端运行时数据：头像等上传文件。别和 postgres 共用一个卷。
   beiming-backend-data:
+
+networks:
+  # 与北冥云盘共用的外部网桥（2026-12-21）：由本 compose 创建，云盘那边声明 external。
+  # 固定 name，否则会变成「项目名_beiming-shared」，两边各建一个互相看不到。
+  beiming-shared:
+    name: beiming-shared
+    driver: bridge

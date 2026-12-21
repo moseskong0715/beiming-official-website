@@ -28,6 +28,14 @@ import {
   type AdminResourceVersion,
   type ResourceTransition,
 } from '../../api/modules/resourceAdmin'
+import {
+  getDriveBinding,
+  getDriveDownloadLimit,
+  setDriveDownloadLimit,
+  updateDriveBinding,
+  verifyDriveBinding,
+  type DriveBinding,
+} from '../../api/modules/resourceDrive'
 
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: '草稿',
@@ -106,6 +114,40 @@ export function AdminResourcesPage() {
     changelog: '',
     reason: '',
   })
+
+  // 云盘文件后端（DRIVE_NODE）：绑定 + 下载限速。只有 ADMIN/OWNER 用得到。
+  const [driveBinding, setDriveBinding] = useState<DriveBinding | null>(null)
+  const [driveForm, setDriveForm] = useState({ ownerEmail: '', rootPath: '', reason: '' })
+  const [driveKbps, setDriveKbps] = useState('1229')
+  const [driveBusy, setDriveBusy] = useState(false)
+  const [driveMsg, setDriveMsg] = useState<string | null>(null)
+
+  const loadDrive = useCallback(async () => {
+    try {
+      const binding = await getDriveBinding()
+      setDriveBinding(binding)
+      if (binding?.configured) {
+        setDriveForm((prev) => ({
+          ...prev,
+          ownerEmail: binding.ownerEmail ?? prev.ownerEmail,
+          rootPath: binding.rootPath ?? prev.rootPath,
+        }))
+      }
+    } catch {
+      /* 不是管理员就没有这个接口，静默跳过 */
+      setDriveBinding(null)
+    }
+    try {
+      const limit = await getDriveDownloadLimit()
+      setDriveKbps(String(limit?.kbps ?? 1229))
+    } catch {
+      /* 云盘没起来时读不到限速，留默认值 */
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadDrive()
+  }, [loadDrive])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -188,7 +230,9 @@ export function AdminResourcesPage() {
     if (!selected) return
     const form = versionForm
     if (!form.versionName.trim() || !form.url.trim()) {
-      setFormError('版本号与下载地址必填。')
+      setFormError(
+        form.provider === 'DRIVE_NODE' ? '版本号与云盘路径必填。' : '版本号与下载地址必填。',
+      )
       return
     }
     if (!form.reason.trim()) {
@@ -202,7 +246,9 @@ export function AdminResourcesPage() {
         versionName: form.versionName.trim(),
         provider: form.provider,
         status: form.status,
-        url: form.url.trim(),
+        ...(form.provider === 'DRIVE_NODE'
+          ? { driveNodePath: form.url.trim() }
+          : { url: form.url.trim() }),
         changelog: form.changelog.trim() || undefined,
         reason: form.reason.trim(),
       })
@@ -239,6 +285,57 @@ export function AdminResourcesPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
+  const runDrive = async (process: () => Promise<unknown>, done: string) => {
+    setDriveBusy(true)
+    setDriveMsg(null)
+    try {
+      await process()
+      setDriveMsg(done)
+      await loadDrive()
+    } catch (err) {
+      setDriveMsg(describeError(err))
+    } finally {
+      setDriveBusy(false)
+    }
+  }
+
+  const saveBinding = () => {
+    if (!driveForm.ownerEmail.trim() || !driveForm.rootPath.trim() || !driveForm.reason.trim()) {
+      setDriveMsg('云盘账号、库根路径、操作理由都要填。')
+      return
+    }
+    void runDrive(
+      () =>
+        updateDriveBinding({
+          ownerEmail: driveForm.ownerEmail.trim(),
+          rootPath: driveForm.rootPath.trim(),
+          reason: driveForm.reason.trim(),
+        }),
+      '绑定已更新',
+    )
+  }
+
+  const recheckBinding = () => {
+    if (!driveForm.reason.trim()) {
+      setDriveMsg('重新验证也要填操作理由。')
+      return
+    }
+    void runDrive(() => verifyDriveBinding(driveForm.reason.trim()), '已重新验证绑定')
+  }
+
+  const saveLimit = () => {
+    const kbps = Number(driveKbps)
+    if (!Number.isInteger(kbps) || kbps < 0 || kbps > 1048576) {
+      setDriveMsg('限速要填 0–1048576 之间的整数（KB/s，0 = 不限）。')
+      return
+    }
+    if (!driveForm.reason.trim()) {
+      setDriveMsg('改限速也要填操作理由。')
+      return
+    }
+    void runDrive(() => setDriveDownloadLimit(kbps, driveForm.reason.trim()), '限速已更新')
+  }
+
   return (
     <PageLayout variant="admin">
       <h1 className="mb-2 flex items-center gap-2 font-display text-2xl text-indigo">
@@ -249,6 +346,77 @@ export function AdminResourcesPage() {
         管理员建好即已通过（免审），加好启用版本后点「发布」即可上架；下载按钮只在有启用版本时出现，所以新资源记得加第一个版本。HELPER 提交的仍走审核。
       </p>
       <InkStroke className="mb-4" />
+
+      {canManage && (
+        <section className="panel-ink mb-4 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm text-text-primary">北冥云盘文件后端</span>
+            <span className="text-xs text-text-muted">
+              {driveBinding?.configured
+                ? `已绑定 ${driveBinding.ownerEmail ?? '—'} · ${driveBinding.rootPath ?? '—'} · ${
+                    driveBinding.status === 'ACTIVE' ? '正常' : '已失效'
+                  }`
+                : '未绑定'}
+            </span>
+          </div>
+          <p className="mb-3 text-xs text-text-muted">
+            绑定后版本可以用「北冥云盘文件」，文件实体留在云盘，官网只保存路径和节点 id。改绑定前请先把云盘里那个账号对库根的浏览、下载权限配好——验证不过不会覆盖旧绑定。
+          </p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <input
+              className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
+              placeholder="云盘账号邮箱"
+              value={driveForm.ownerEmail}
+              onChange={(event) => setDriveForm({ ...driveForm, ownerEmail: event.target.value })}
+            />
+            <input
+              className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
+              placeholder="库根路径，如 /资源库"
+              value={driveForm.rootPath}
+              onChange={(event) => setDriveForm({ ...driveForm, rootPath: event.target.value })}
+            />
+            <input
+              className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
+              placeholder="操作理由（必填，进审计）"
+              value={driveForm.reason}
+              onChange={(event) => setDriveForm({ ...driveForm, reason: event.target.value })}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              className="border border-jade px-3 py-1.5 text-xs text-jade hover:bg-jade/10 disabled:opacity-40"
+              disabled={driveBusy}
+              onClick={saveBinding}
+            >
+              保存绑定
+            </button>
+            <button
+              className="border border-rim px-3 py-1.5 text-xs text-ochre hover:border-ochre disabled:opacity-40"
+              disabled={driveBusy || !driveBinding?.configured}
+              onClick={recheckBinding}
+            >
+              重新验证
+            </button>
+            <span className="ml-auto flex items-center gap-1 text-xs text-text-muted">
+              下载限速
+              <input
+                className="w-20 border border-rim bg-transparent px-2 py-1 text-xs text-text-primary outline-none"
+                value={driveKbps}
+                onChange={(event) => setDriveKbps(event.target.value)}
+              />
+              KB/s
+              <button
+                className="border border-rim px-2 py-1 text-ochre hover:border-ochre disabled:opacity-40"
+                disabled={driveBusy}
+                onClick={saveLimit}
+              >
+                生效
+              </button>
+            </span>
+          </div>
+          {driveMsg && <p className="mt-2 text-xs text-ochre">{driveMsg}</p>}
+        </section>
+      )}
 
       <div className="panel-ink mb-4 flex flex-wrap items-center gap-2 p-3">
         {STATUS_FILTERS.map((item) => (
@@ -414,7 +582,7 @@ export function AdminResourcesPage() {
                           setVersionForm({ ...versionForm, versionName: event.target.value })
                         }
                       />
-                      {/* provider 受数据库 check 约束，只有这两个合法值，不能自由输入 */}
+                      {/* provider 受数据库 check 约束：外部直链 / Cloudreve 分享 / 北冥云盘节点 */}
                       <select
                         className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
                         value={versionForm.provider}
@@ -424,6 +592,7 @@ export function AdminResourcesPage() {
                       >
                         <option value="EXTERNAL_URL">外部直链</option>
                         <option value="CLOUDREVE_SHARE">Cloudreve 分享</option>
+                        <option value="DRIVE_NODE">北冥云盘文件</option>
                       </select>
                       <input
                         className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
@@ -436,7 +605,11 @@ export function AdminResourcesPage() {
                     </div>
                     <input
                       className="border border-rim bg-transparent px-2 py-1.5 text-xs text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-light/70"
-                      placeholder="下载地址（https://…）"
+                      placeholder={
+                        versionForm.provider === 'DRIVE_NODE'
+                          ? '云盘路径，如 /资源库/整合包/北冥整合包-v2.4.zip'
+                          : '下载地址（https://…）'
+                      }
                       value={versionForm.url}
                       onChange={(event) => setVersionForm({ ...versionForm, url: event.target.value })}
                     />
