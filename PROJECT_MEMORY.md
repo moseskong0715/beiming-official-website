@@ -4390,3 +4390,40 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 
 **部署前提**：`beiming-shared` 外部网络（官网 compose 创建，云盘声明 external），
 官网 `backend`/`frontend` 与云盘 `app` 都接入；前端静态服务器反代 `/files/` → `http://drive-app:8140`。
+
+## 2026-12-22 20:1x｜资源库界面改成北冥云盘骨架（方案 A 落地）
+
+**改了什么**
+- 新增 `frontend/src/components/library/LibraryShell.tsx`：左 64px 图标栏 + 顶栏面包屑 +
+  卡片式行表 + 底部状态栏 + 右侧说明栏。外框 `bg-surface-dark`、主区 `bg-surface-light`，
+  纸面主题下正好是 `#E2DCD0` / `#F8F7F3`（深色主题下 `#1A1A1A` / `#3D3D3D`），
+  不写死 hex，两套皮自动成立。底栏按花蝉原话「下侧边栏和中间浅一点」用主区同色。
+- `ResourceListPage` 三列卡片网格改成卡片式行表（名称 / 类型 / 版本 / 下载 / 可见性）。
+- 类型筛选改以 URL `?type=` 为真源：左栏图标即类型分区导航，可分享、刷新不丢；
+  非法 type 回落「全部」。下拉框与左栏共用同一真源。
+- `MaterialListPage` 共用同一外壳（面包屑 资源库 / 素材库），缩略图墙保留。
+- 左栏 8 个入口：资源库 / 客户端整合 / 资源包 / 光影包 / 地图存档 / 规则文档 / 素材库
+  （不放「在线地图」，不是资源库的内容）。
+
+**踩到的坑**
+- `shadow-1` / `shadow-2` 这类 utility 在编译期把深色主题的纯黑投影写死，`.paper-light` 的
+  覆盖追不到类上，纸面上发脏。层次一律靠 `border-rim` 撑（2026-12-09 社区帖卡同款坑）。
+- 只看 token 列表会漏：`--color-rim-medium` / `--color-rim-strong` 根本不存在，写进类名
+  编译能过但样式静默失效；`@theme` 里没暴露的 token 不能当 Tailwind 类用。
+- 浏览器验色要注入**完整** user 对象（含 `permissions: []`），否则 `PublicNav` 里
+  `usePermissions` 的 `user.permissions.includes` NPE，整页白屏，看起来像「改坏了」。
+- dev 下 mock 接口要用 `cdp('Page.addScriptToEvaluateOnNewDocument', ...)` 注入，
+  普通 `window.fetch` 覆写在 reload 后就没了。
+- 素材库精选区原本 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`，只剩 1 张精选卡时会被
+  撑满整行（视觉上像大卡和下面小卡错位）。改成和主体一致的 2/3/4 列就对齐了。
+
+**测试**：前端 vitest 106 文件 / **593 tests 全绿**；`npm run build` 通过
+（`check-tokens` + `check-web-rules` 0 阻断）。本次没动后端，后端基线仍是 1022。
+
+**遇阻**：推送时 GitHub 连接被重置两次，用 `https_proxy=http://127.0.0.1:7890`
+才推上去（`a9510fa..ed91d58`）。Docker Desktop 未运行，本轮只能在 vite dev 上验。
+
+**待办 / 没做**
+- `ResourceDetailPage` / `MaterialDetailPage` / 后台 `AdminResourcesPage` 仍是旧标题区
+  （`Seal` 印章 + `InkStroke`），这轮没动；后端没补「文件大小」字段，表格里也就没大小列。
+- 批量选择 / 云盘右侧文件栏（下载记录/收藏/配额）还没进，`WaterDropSidebar` 仍是唯一侧栏。
