@@ -101,7 +101,18 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
   const letter = name.slice(0, 1).toUpperCase()
 
   return (
-    <aside
+    <>
+      {/* 窄屏浮层遮罩：展开时点空白收起。桌面 hidden —— 抽屉那里是常驻列，
+          占的是自己的列宽、主区已经让过位，不是浮在内容上。浓度同站内弹层。 */}
+      {open && (
+        <button
+          type="button"
+          aria-label="关闭侧边抽屉"
+          onClick={onClose}
+          className="absolute inset-0 z-30 bg-ink-900/40 lg:hidden"
+        />
+      )}
+      <aside
       data-library-rail
       data-open={open ? 'true' : 'false'}
       aria-label="资源库侧边抽屉"
@@ -113,7 +124,9 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
         // 用 absolute 而不是 fixed：main/顶栏一带带 backdrop-filter，fixed 会被最近的
         // 层叠上下文捕获，实测 top 从 73 变成 146（正好多叠了一层顶栏高）。
         // 相对窗口的活交给 shell 的 relative。
-        open && 'max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40',
+        // 收起态（62px）也走覆盖：否则 375 宽下正文只剩 375-62=313 还带 232 左栏，
+        // 实测过正文被压到 143px。窄屏一律浮层，正文吃满整宽。
+        'max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40',
         open ? 'w-[268px] px-3.5 py-3.5' : 'w-[62px] px-3 py-4',
       )}
     >
@@ -164,7 +177,7 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
             'absolute right-0 grid h-[26px] w-[26px] place-items-center rounded-[7px] border border-transparent',
             'text-text-muted transition-[colors,opacity] duration-200 hover:border-rim hover:bg-ink/10 hover:text-text-primary',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo',
-            open ? 'opacity-0 hover:opacity-100 focus-visible:opacity-100' : 'pointer-events-none opacity-0',
+            open ? 'max-lg:opacity-100 lg:opacity-0 lg:hover:opacity-100 lg:focus-visible:opacity-100' : 'pointer-events-none opacity-0',
           )}
         >
           <X size={15} />
@@ -265,6 +278,7 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
           </button>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   )
 }

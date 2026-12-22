@@ -234,7 +234,7 @@ export function ResourceListPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-separate border-spacing-y-1.5 text-left">
             <thead>
-              <tr className="text-[11px] text-text-muted">
+              <tr className="text-[13px] text-text-muted">
                 <th scope="col" className="px-4 py-0 font-normal">名称</th>
                 <th scope="col" className="px-4 py-0 font-normal w-32">类型</th>
                 <th scope="col" className="px-4 py-0 font-normal w-28">版本</th>

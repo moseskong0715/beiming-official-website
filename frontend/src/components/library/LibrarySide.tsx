@@ -49,11 +49,16 @@ interface Tip {
 }
 
 interface LibrarySideProps {
+  /** 桌面折叠态：232 展开 ↔ 78 图标条 */
   collapsed: boolean
   onToggle: () => void
+  /** 窄屏抽屉是否拉出。桌面不看这个（侧栏常驻）。 */
+  mobileOpen: boolean
+  /** 窄屏点导航项后收起 */
+  onNavigate: () => void
 }
 
-export function LibrarySide({ collapsed, onToggle }: LibrarySideProps) {
+export function LibrarySide({ collapsed, onToggle, mobileOpen, onNavigate }: LibrarySideProps) {
   const { pathname, search } = useLocation()
   const [tip, setTip] = useState<Tip | null>(null)
 
@@ -73,6 +78,7 @@ export function LibrarySide({ collapsed, onToggle }: LibrarySideProps) {
         to={to}
         aria-label={label}
         aria-current={active ? 'page' : undefined}
+        onClick={onNavigate}
         onMouseEnter={(event) => showTip(event.currentTarget, label)}
         onMouseLeave={() => setTip(null)}
         onFocus={(event) => showTip(event.currentTarget, label)}
@@ -105,8 +111,15 @@ export function LibrarySide({ collapsed, onToggle }: LibrarySideProps) {
       aria-label="资源库侧栏"
       className={cn(
         'library-side flex shrink-0 flex-col overflow-hidden border-r border-rim',
-        'transition-[width,padding] duration-300 ease-[cubic-bezier(.32,.72,.28,1)]',
-        collapsed ? 'w-[78px] px-2 pt-[18px] pb-4' : 'w-[232px] px-3.5 pt-[18px] pb-4',
+        // 桌面：宽度过渡（232 ↔ 78），不用 transform——transform 不改布局盒，主区不让位。
+        'lg:static lg:translate-x-0 lg:transition-[width,padding] lg:duration-300 lg:ease-[cubic-bezier(.32,.72,.28,1)]',
+        collapsed ? 'lg:w-[78px] lg:px-2 lg:pt-[18px] lg:pb-4' : 'lg:w-[232px] lg:px-3.5 lg:pt-[18px] lg:pb-4',
+        // 窄屏：覆盖式抽屉，宽度固定 232（不跟桌面 collapsed 走），靠位移进出。
+        // 判据是实测的：375 宽下 232 常驻会让正文只剩 143px，表格 303px 横溢。
+        // 这里用 transform 是对的——它本来就不该影响正文宽度。
+        'max-lg:absolute max-lg:top-0 max-lg:bottom-0 max-lg:left-0 max-lg:z-40',
+        'max-lg:w-[232px] max-lg:px-3.5 max-lg:pt-[18px] max-lg:pb-4 max-lg:transition-transform max-lg:duration-300 max-lg:ease-[cubic-bezier(.32,.72,.28,1)]',
+        mobileOpen ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full',
       )}
     >
       {collapsed ? (
@@ -147,7 +160,10 @@ export function LibrarySide({ collapsed, onToggle }: LibrarySideProps) {
         </div>
       ) : (
         <div className="flex h-full min-h-0 flex-col">
-          <div className="flex items-center gap-2.5 px-1.5 pb-5">
+          {/* 左内距与导航项一致（pl-[22px]）：品牌 logo 的左沿落在和导航图标同一条竖线上。
+              之前是 px-1.5（6px），logo 在 x20、导航图标在 x36，差 16px，肉眼能看出错位
+              （2026-12-23 视觉评审点名「左基线不齐」）。 */}
+          <div className="flex items-center gap-2.5 pl-[22px] pr-1 pb-4">
             <Link
               to={ROUTES.RESOURCES}
               className="block h-[30px] w-[30px] shrink-0 overflow-hidden rounded-full"
@@ -162,13 +178,17 @@ export function LibrarySide({ collapsed, onToggle }: LibrarySideProps) {
               type="button"
               onClick={onToggle}
               aria-label="收起侧栏"
-              aria-expanded
+              aria-expanded={!collapsed}
               title="收起侧栏"
               className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[7px] border border-transparent text-text-muted transition-colors duration-150 hover:border-rim hover:bg-ink/10 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo"
             >
               <ChevronLeft size={15} />
             </button>
           </div>
+
+          {/* 品牌行与导航之间一道淡墨线：两者都是 15px 级的信息块，
+              只靠留白会黏成一块（视觉评审：「品牌行和导航没有分隔」）。 */}
+          <div className="mb-3 h-px bg-rim" aria-hidden />
 
           <nav className="flex flex-col gap-1" aria-label="资源库导航">
             {RAIL.map((entry) => (

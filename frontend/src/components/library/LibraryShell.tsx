@@ -30,6 +30,8 @@
  */
 
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Menu } from 'lucide-react'
 import { LibrarySide } from './LibrarySide'
 import { LibraryRail } from './LibraryRail'
 import { readFlag, writeFlag } from '../../utils/persistedFlag'
@@ -39,7 +41,8 @@ const SIDE_KEY = 'library_side_collapsed'
 const RAIL_KEY = 'library_rail_open'
 
 interface LibraryShellProps {
-  /** 面包屑，最后一项是当前页 */
+  /** 面包屑，最后一项是当前页。传 ['资源库'] 时自动补成「首页 / 资源库」，
+   *  不会只有一个词孤零零悬在那儿（2026-12-23 视觉评审点名）。 */
   trail: string[]
   /** 顶栏右侧按钮 / 计数 */
   actions?: ReactNode
@@ -51,8 +54,22 @@ interface LibraryShellProps {
 export function LibraryShell({ trail, actions, bar, children }: LibraryShellProps) {
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDE_KEY, false))
   const [railOpen, setRailOpen] = useState(() => readFlag(RAIL_KEY, false))
+  /**
+   * 窄屏抽屉开关。和桌面 `collapsed` 是**两套独立状态**：
+   * 桌面靠宽度变形（232↔78），窄屏靠位移进出（-260 ↔ 0）。
+   * 混成一套会让 `width` 过渡叠上 `translate`，收起动画中途露白（2026-11-28 踩过）。
+   * 不落盘：窄屏抽屉是「临时拉一下」，刷新该是关着的。
+   */
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   const toggleSide = () => {
+    // 窄屏：左栏是覆盖式抽屉，那颗「收起」箭头语义是「关抽屉」。
+    // 不去动桌面折叠态 —— 否则触屏点一下会把 `library_side_collapsed`
+    // 落盘，桌面再打开就莫名变成 78px 图标条（2026-12-23 查出来的）。
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      setMobileOpen(false)
+      return
+    }
     setCollapsed((value) => {
       writeFlag(SIDE_KEY, !value)
       return !value
@@ -69,25 +86,62 @@ export function LibraryShell({ trail, actions, bar, children }: LibraryShellProp
 
   return (
     <div data-library-shell className="relative flex min-h-0 w-full flex-1">
-      <LibrarySide collapsed={collapsed} onToggle={toggleSide} />
+      <LibrarySide
+        collapsed={collapsed}
+        onToggle={toggleSide}
+        mobileOpen={mobileOpen}
+        onNavigate={() => setMobileOpen(false)}
+      />
+
+      {/* 窄屏抽屉的遮罩：点空白关掉。桌面 hidden —— 左栏常驻，不需要遮罩。
+          浓度跟站内弹层一个档（CommandPalette 的 bg-ink-900/40）：
+          纸色底上 bg-ink/20 几乎看不出来，等于没有遮罩，前后景分不开。 */}
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="关闭资源库导航"
+          onClick={() => setMobileOpen(false)}
+          className="absolute inset-0 z-30 bg-ink-900/40 lg:hidden"
+        />
+      )}
 
       {/* 中间主区：比侧栏浅一档的 bg-surface，整列铺到窗口底、内容自己内滚 */}
       <div data-library-content className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-surface">
-        {/* 顶栏：面包屑 + 操作，主区同色，靠底边一道淡墨线分隔 */}
+        {/* 顶栏：菜单键（窄屏）+ 面包屑 + 操作，主区同色，靠底边一道淡墨线分隔 */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rim px-5 py-3 md:px-6">
-          <nav aria-label="当前位置" className="flex min-w-0 items-center gap-2 text-sm">
-            {trail.map((crumb, index) => {
-              const last = index === trail.length - 1
-              return (
-                <span key={`${crumb}-${index}`} className="flex items-center gap-2">
-                  {index > 0 && <span className="text-text-muted/50">/</span>}
-                  <span className={last ? 'font-medium text-text-primary' : 'text-text-muted'}>
-                    {crumb}
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* 只有窄屏出现：桌面左栏常驻，不需要这颗键 */}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="打开资源库导航"
+              aria-expanded={mobileOpen}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-[7px] border border-rim text-text-secondary transition-colors duration-150 hover:border-rim-active hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo lg:hidden"
+            >
+              <Menu size={16} />
+            </button>
+            <nav aria-label="当前位置" className="flex min-w-0 items-center gap-2 text-sm">
+              <Link
+                to="/"
+                className="shrink-0 text-text-muted transition-colors hover:text-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo"
+              >
+                首页
+              </Link>
+              {trail.map((crumb, index) => {
+                const last = index === trail.length - 1
+                return (
+                  <span key={`${crumb}-${index}`} className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 text-text-muted/50" aria-hidden>/</span>
+                    {last ? (
+                      <span className="truncate font-medium text-text-primary" aria-current="page">{crumb}</span>
+                    ) : (
+                      <span className="truncate text-text-muted">{crumb}</span>
+                    )}
                   </span>
-                </span>
-              )
-            })}
-          </nav>
+                )
+              })}
+            </nav>
+          </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
 
