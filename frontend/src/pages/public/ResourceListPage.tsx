@@ -143,7 +143,7 @@ export function ResourceListPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="搜索资源标题"
                 aria-label="搜索资源"
-                className="bg-surface border border-rim text-text-primary px-3 py-1.5 text-sm w-52
+                className="bg-surface-light border border-rim text-text-primary px-3 py-1.5 text-sm w-52
                   placeholder:text-text-muted focus:border-indigo outline-none"
               />
               <button type="submit" className="btn-ink text-xs px-3 py-1.5 flex items-center gap-1">
@@ -155,7 +155,7 @@ export function ResourceListPage() {
               value={type}
               onChange={(e) => setType(e.target.value)}
               aria-label="按类型筛选"
-              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+              className="bg-surface-light border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
             >
               <option value="">全部类型</option>
               {Object.entries(RESOURCE_TYPE_LABEL).map(([value, label]) => (
@@ -171,7 +171,7 @@ export function ResourceListPage() {
                 reset()
               }}
               aria-label="按分类筛选"
-              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+              className="bg-surface-light border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
             >
               <option value="">全部分类</option>
               {categories.map((category) => (
@@ -186,18 +186,6 @@ export function ResourceListPage() {
               </button>
             )}
           </div>
-        }
-        statusLeft={data ? `共 ${data.total} 项` : '共 0 项'}
-        aside={
-          <>
-            <p className="text-xs font-medium text-text-primary">资源库</p>
-            <p className="text-[11px] leading-relaxed text-text-muted">
-              整合包、资源包、地图存档与规则文档统一放在这里；素材库是独立分区，从左侧图标栏进入。
-            </p>
-            <Link to={ROUTES.MATERIALS} className="text-xs text-indigo hover:underline">
-              前往素材库 →
-            </Link>
-          </>
         }
       >
 
@@ -257,7 +245,7 @@ export function ResourceListPage() {
             <tbody>
               {data.items.map((resource) => (
                 <tr key={resource.resourceId} className="group">
-                  <td className="rounded-l-[8px] border-y border-l border-rim bg-surface px-4 py-3 align-middle group-hover:border-rim-active">
+                  <td className="rounded-l-[8px] border-y border-l border-rim bg-surface-light px-4 py-3 align-middle group-hover:border-rim-active">
                     <Link
                       to={ROUTES.RESOURCE_DETAIL.replace(':id', resource.resourceId)}
                       state={{ title: resource.title }}
@@ -273,7 +261,7 @@ export function ResourceListPage() {
                       )}
                     </Link>
                   </td>
-                  <td className="border-y border-rim bg-surface px-4 py-3 align-middle group-hover:border-rim-active">
+                  <td className="border-y border-rim bg-surface-light px-4 py-3 align-middle group-hover:border-rim-active">
                     {resource.type ? (
                       <span className="inline-block whitespace-nowrap rounded-[4px] border border-rim px-1.5 py-0.5 text-[11px] text-ochre">
                         {RESOURCE_TYPE_LABEL[resource.type] ?? resource.type}
@@ -282,10 +270,10 @@ export function ResourceListPage() {
                       <span className="text-xs text-text-muted">—</span>
                     )}
                   </td>
-                  <td className="border-y border-rim bg-surface px-4 py-3 align-middle text-xs text-text-muted group-hover:border-rim-active">
+                  <td className="border-y border-rim bg-surface-light px-4 py-3 align-middle text-xs text-text-muted group-hover:border-rim-active">
                     {resource.latestVersionName ? withVersionPrefix(resource.latestVersionName) : '—'}
                   </td>
-                  <td className="border-y border-rim bg-surface px-4 py-3 align-middle text-xs text-text-muted group-hover:border-rim-active">
+                  <td className="border-y border-rim bg-surface-light px-4 py-3 align-middle text-xs text-text-muted group-hover:border-rim-active">
                     <span className={resource.downloadAvailable ? 'text-jade' : undefined}>
                       {resource.downloadAvailable ? '可下载' : '暂无下载'}
                     </span>
@@ -293,7 +281,7 @@ export function ResourceListPage() {
                       <span className="ml-1.5">↓ {resource.downloads.toLocaleString()}</span>
                     )}
                   </td>
-                  <td className="rounded-r-[8px] border-y border-r border-rim bg-surface px-4 py-3 align-middle group-hover:border-rim-active">
+                  <td className="rounded-r-[8px] border-y border-r border-rim bg-surface-light px-4 py-3 align-middle group-hover:border-rim-active">
                     {resource.visibility && resource.visibility !== 'PUBLIC' ? (
                       <span className="inline-block whitespace-nowrap rounded-[4px] border border-rim px-1.5 py-0.5 text-[11px] text-ochre">
                         {VISIBILITY_LABEL[resource.visibility] ?? resource.visibility}

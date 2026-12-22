@@ -42,7 +42,7 @@ function Cover({ material, className }: { material: MaterialSummary; className?:
   if (!material.coverUrl || broken) {
     return (
       <div
-        className={`${className ?? ''} bg-surface-light border border-rim flex items-center justify-center`}
+        className={`${className ?? ''} bg-surface border border-rim flex items-center justify-center`}
       >
         <span className="font-display text-2xl text-indigo/60">
           {material.title.trim().charAt(0) || '素'}
@@ -139,7 +139,7 @@ export function MaterialListPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="搜索素材标题"
                 aria-label="搜索素材"
-                className="bg-surface border border-rim text-text-primary px-3 py-1.5 text-sm w-52
+                className="bg-surface-light border border-rim text-text-primary px-3 py-1.5 text-sm w-52
                   placeholder:text-text-muted focus:border-indigo outline-none"
               />
               <button type="submit" className="btn-ink text-xs px-3 py-1.5 flex items-center gap-1">
@@ -154,7 +154,7 @@ export function MaterialListPage() {
                 reset()
               }}
               aria-label="按类型筛选"
-              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+              className="bg-surface-light border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
             >
               {KIND_OPTIONS.map((option) => (
                 <option key={option.value || 'all'} value={option.value}>
@@ -169,7 +169,7 @@ export function MaterialListPage() {
                 reset()
               }}
               aria-label="按分类筛选"
-              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+              className="bg-surface-light border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
             >
               <option value="">全部分类</option>
               {categories.map((category) => (
@@ -184,15 +184,6 @@ export function MaterialListPage() {
               </button>
             )}
           </div>
-        }
-        statusLeft={data ? `共 ${data.total} 项` : '共 0 项'}
-        aside={
-          <>
-            <p className="text-xs font-medium text-text-primary">素材库</p>
-            <p className="text-[11px] leading-relaxed text-text-muted">
-              玩家投稿的图片、视频与建筑截图分区。素材是独立模块，有自己的投稿与审核链路。
-            </p>
-          </>
         }
       >
 
@@ -247,7 +238,7 @@ export function MaterialListPage() {
               <Link
                 key={material.materialId}
                 to={`/materials/${material.materialId}`}
-                className="block overflow-hidden rounded-[8px] border border-rim bg-surface transition-colors hover:border-rim-active"
+                className="block overflow-hidden rounded-[8px] border border-rim bg-surface-light transition-colors hover:border-rim-active"
               >
                 <Cover material={material} className="w-full aspect-video" />
                 <div className="p-3">
@@ -269,7 +260,7 @@ export function MaterialListPage() {
             <Link
               key={material.materialId}
               to={`/materials/${material.materialId}`}
-              className="block overflow-hidden rounded-[8px] border border-rim bg-surface transition-colors hover:border-rim-active"
+              className="block overflow-hidden rounded-[8px] border border-rim bg-surface-light transition-colors hover:border-rim-active"
             >
               <Cover material={material} className="w-full aspect-video" />
               <div className="p-3">

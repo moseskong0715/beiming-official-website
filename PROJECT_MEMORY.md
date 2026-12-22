@@ -4427,3 +4427,39 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 - `ResourceDetailPage` / `MaterialDetailPage` / 后台 `AdminResourcesPage` 仍是旧标题区
   （`Seal` 印章 + `InkStroke`），这轮没动；后端没补「文件大小」字段，表格里也就没大小列。
 - 批量选择 / 云盘右侧文件栏（下载记录/收藏/配额）还没进，`WaterDropSidebar` 仍是唯一侧栏。
+
+## 2026-12-22 22:0x｜资源库改成完整云盘全幅壳（花蝉 21:05 定调，被否一版）
+
+**背景**：上一轮（`ed91d58`）把资源库塞进 `LibraryShell` 的 `max-w-7xl` 版心里，花蝉直接说「没铺满、违和」。本轮把资源库/素材库两条列表路由从公开页默认壳里拆出来，做真正「从顶栏下沿铺到窗口底」的云盘壳。
+
+**改了什么**
+- `router.tsx` 新增 `libraryShell()`，只给 `ROUTES.RESOURCES`（`/resources`）和 `ROUTES.MATERIALS`（`/materials`）两条**精确路径**用；详情页 `/resources/:id`、`/materials/:id` 仍走 `shell()`。
+- `AppShell.tsx` 新增 `LIBRARY_EXACT = ['/resources', '/materials']` → `isLibraryPath`，加 `library` 分支：
+  - 外层 `h-screen overflow-hidden`（照云盘 `.shell` 固定一屏高，主区内滚，侧栏不跟着走）
+  - **没有 `max-w-7xl mx-auto p-4`**（那是 public 默认分支的 main，没动别人）
+  - **不挂 `SiteFooter`、不挂 `WaterDropSidebar`**（`showWaterDrop` 加 `&& !library`）
+  - `main` 给满宽 flex-col
+- `LibraryShell.tsx` 重写：左侧栏 `bg-surface-dark`（纸面 rice-200 `#E2DCD0`）、主区 `bg-surface`（纸面 rice-100 `#EFEBE2`，比旧的 `bg-surface-light` #F8F7F3 深一档、比侧栏浅一档）、卡片行/缩略图卡 `bg-surface-light`（#F8F7F3 = 旧主区色，当「白卡」）。
+  - 侧栏展开 232px / 收起 78px，过渡做在 `width`（`transition-[width]`），不是 transform；收起只剩图标条，hover 出 fixed 浮层 tooltip。
+  - 菜单：资源库 / 客户端整合 / 资源包 / 光影包 / 地图存档 / 规则文档 ｜分隔｜ 素材库。没有用户区、没有存储配额、没有底部状态栏、没有右侧 aside。
+  - 面包屑移到主区顶栏（不再是外框色条），选中态 /materials 指到「素材库」。
+- `ResourceListPage.tsx` / `MaterialListPage.tsx`：删 `statusLeft` / `aside` props，行表 / 筛选器 / 缩略图墙 / 精选 4 列都没动；卡片底由 `bg-surface` 调成 `bg-surface-light`（因为主区现在用了 bg-surface）。
+- `index.css` 新增 `.paper-light .library-side`：底色 `background-color: var(--color-surface-dark)` + `--glass-grain` 颗粒 + 靛青/赭石两团淡墨晕（照 `.paper-light nav.bm-nav` 材质），不写死白底；再加 `.library-main > .content-swap { display:flex; flex:1; flex-direction:column; min-height:0 }` 把高度传下去。
+
+**踩过的坑**
+- 第一版仍把壳套在 `max-w-7xl` 版心里（只改库自己一段），被花蝉说「没铺满、违和」→ 必须路由层拆壳，main 让掉 max-w-7xl 和 p-4。
+- `.content-swap`（ShellRoute 包的那层）默认是 block，在 flex main 里不会自动长高 → 壳底停在 405px、窗口 490px（差 85px）。补 `.library-main > .content-swap` 的 flex:1 后才铺到底。
+- `height: auto` 的 flex 壳 + `min-h-screen` 挡不住页面滚：侧栏会被滚走。照云盘 `.shell` 固定 `h-screen overflow-hidden`，主区 `overflow-y-auto` 自己内滚。
+- 浏览器验收里 `content-swap` 动画在后台标签页被暂停（`document.visibilityState=hidden`，animation currentTime=0、transform translateY(5px)），量出来顶偏移 6px 是假象 —— `getAnimations().forEach(a=>a.finish())` 再量才对。
+
+**验收（18080，真实 owner token，766×490 与 1440×900 两档）**
+- 766×490 /resources：shell `{x:0,y:73,w:766,h:417}`（视口 766×490 → 宽 == 视口宽、底 == 窗口底 490）；aside 232；content 534；无 footer、无 `.bm-drop`、无「空白处拖动可框选」；aside `rgb(226,220,208)` / content `rgb(239,235,226)`（比侧栏浅）。
+- 1440×900 /materials：shell `{x:0,y:73,w:1440,h:827}`、aside 232、content 1208；选中态=素材库、面包屑 资源库 / 素材库；精选区 4 列（278.5px ×4）；无底栏 / 水滴栏。
+- 折叠：点收起后 aside 宽 78，content x=78 让位；hover 出 `role=tooltip` 文本。
+- 详情页 `/resources/res-nonexistent` 仍 `main.max-w-7xl` + SiteFooter + WaterDropSidebar（没误伤）。
+- `npx tsc --noEmit` 0；`npx vitest run` **593/593**（未改测试断言，原断言仍过）；`npm run build` 过（tokens 7 变体 / web-rules OK）。
+- 容器：`npm run build` → `docker compose build --no-cache frontend` → `up -d --force-recreate frontend` → 三处 hash 一致：`frontend/dist/assets/index-BGAdMyjx.js` = 容器 `/usr/share/beiming-frontend/assets/index-BGAdMyjx.js` = `curl 18080` 页面里的 `index-BGAdMyjx.js`。
+
+**未动 / 待办**
+- 详情页、后台管理页、PublicNav / SiteFooter / WaterDropSidebar 公共逻辑、后端都没碰。
+- 侧栏折叠状态没做持久化（刷新回展开态）；手机窄屏下侧栏仍是 232px 固定宽（没有抽屉化）。

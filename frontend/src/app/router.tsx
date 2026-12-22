@@ -216,6 +216,27 @@ function shellAccount(path: string, element: React.ReactNode, direction: NavDire
 }
 
 /**
+ * 资源库 / 素材库列表页的全幅壳（2026-12-22）。
+ *
+ * 与 shell() 相同的外层 Suspense/转场结构，只是 AppShell 对这两条 pathname 会走
+ * library 分支：不套 max-w-7xl 版心、不挂 SiteFooter / WaterDropSidebar，
+ * main 让整幅高度给 LibraryShell。两条 path 必须逐字给（/resources、/materials），
+ * 不能传带 :id 的详情路由模板 —— 详情页仍走公开页默认壳。
+ */
+function libraryShell(path: string, element: React.ReactNode, direction: NavDirection) {
+  return (
+    <Route
+      path={path}
+      element={
+        <AppShell pathname={path}>
+          <ShellRoute direction={direction}>{element}</ShellRoute>
+        </AppShell>
+      }
+    />
+  )
+}
+
+/**
  * 带 `data-ctx-scope` 的内容区：站内右键菜单只在这类区域接管。
  * 包在路由这一层而不是列表组件里，空态、加载态同样是可右键的范围。
  *
@@ -249,12 +270,12 @@ export function AppRouter() {
       {shell(ROUTES.ANNOUNCEMENT_DETAIL, <AnnouncementDetailPage />, direction)}
       {shell(ROUTES.GUIDES, ctx(<GuideListPage />), direction)}
       {shell(ROUTES.GUIDE_DETAIL, <GuideDetailPage />, direction)}
-      {shell(ROUTES.RESOURCES, <ResourceListPage />, direction)}
+      {libraryShell(ROUTES.RESOURCES, <ResourceListPage />, direction)}
       {shell(ROUTES.RESOURCE_DETAIL, <ResourceDetailPage />, direction)}
       {shell(ROUTES.SERVER_STATUS, <ServerStatusPage />, direction)}
       {shell(ROUTES.MEMBERS, ctx(<MemberListPage />), direction)}
       {shell(ROUTES.MEMBER_DETAIL, ctx(<MemberDetailPage />), direction)}
-      {shell(ROUTES.MATERIALS, <MaterialListPage />, direction)}
+      {libraryShell(ROUTES.MATERIALS, <MaterialListPage />, direction)}
       {shell(ROUTES.MATERIAL_DETAIL, <MaterialDetailPage />, direction)}
       {shell(ROUTES.MAP, <OnlineMapPage />, direction)}
       {shell(ROUTES.ACTIVITIES, <ActivityListPage />, direction)}

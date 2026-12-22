@@ -36,8 +36,22 @@ import type { NavDirection } from '../../app/navDepth'
 /** 走后台侧栏布局的路由前缀（admin 与 ops 共用同一套壳） */
 const STAFF_PREFIXES = ['/admin', '/ops']
 
+/**
+ * 走「资源库全幅壳」的路由前缀（2026-12-22 花蝉定调：资源库页面就是一个完整的云盘）。
+ *
+ * 这两条路由是库的**列表页**（/resources、/materials），顶栏不做 max-w-7xl 版心、
+ * 不加 p-4、不渲染 SiteFooter 与 WaterDropSidebar —— 由页面里的 LibraryShell
+ * 从顶栏下沿整幅铺满到窗口底。详情页（/resources/:id、/materials/:id）不走这里，
+ * 仍是公开页默认壳。
+ */
+const LIBRARY_EXACT = ['/resources', '/materials']
+
 function isStaffPath(pathname: string) {
   return STAFF_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+}
+
+function isLibraryPath(pathname: string) {
+  return LIBRARY_EXACT.includes(pathname)
 }
 
 /**
@@ -74,6 +88,7 @@ export function ShellRoute({ direction, children }: { direction: NavDirection; c
  */
 export function AppShell({ pathname, children }: { pathname: string; children: ReactNode }) {
   const staff = isStaffPath(pathname)
+  const library = isLibraryPath(pathname)
   // 后台菜单抽屉状态；换页自动收起（用渲染期派生，避免 effect 里 setState）
   const [navOpen, setNavOpen] = useState(false)
   const [navPath, setNavPath] = useState(pathname)
@@ -81,9 +96,9 @@ export function AppShell({ pathname, children }: { pathname: string; children: R
     setNavPath(pathname)
     setNavOpen(false)
   }
-  // 水滴侧栏只在**已登录**的公开页出现；后台已经有 AdminSidebar，不再叠一层。
+  // 水滴侧栏只在**已登录**的公开页出现；后台已经有 AdminSidebar，资源库整页是云盘壳也不要。
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
-  const showWaterDrop = isAuthenticated && !staff
+  const showWaterDrop = isAuthenticated && !staff && !library
   /**
    * 浅色水墨主题的适用范围（花蝉 2026-11-29 定的）：
    * **登录后的公开页全部用宣纸浅色**，不再只限社区。
@@ -131,6 +146,24 @@ export function AppShell({ pathname, children }: { pathname: string; children: R
             {children}
           </main>
         </div>
+      </div>
+    )
+  }
+
+  if (library) {
+    return (
+      /* 资源库 / 素材库全幅壳（2026-12-22）：不套 max-w-7xl 版心、不留 p-4、
+         不挂 SiteFooter 与 WaterDropSidebar —— 页面里的 LibraryShell 要从顶栏下沿
+         整幅铺满到窗口底。照云盘 .shell 的做法固定一屏高（h-screen overflow-hidden），
+         主区自己内滚，侧栏不跟着页面滚走。 */
+      <div className={cn('h-screen overflow-hidden bg-surface-dark flex flex-col relative isolate', paper && 'paper-light')}>
+        <a href="#main-content" className="skip-link">跳到主内容</a>
+        {paper && <InkWashBg />}
+        <PixelWatermark pathname={pathname} />
+        <PublicNav sticky />
+        <main id="main-content" tabIndex={-1} className="flex-1 min-h-0 w-full relative z-10 flex flex-col library-main">
+          {children}
+        </main>
       </div>
     )
   }

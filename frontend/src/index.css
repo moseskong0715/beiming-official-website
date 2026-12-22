@@ -1110,7 +1110,34 @@
   color: #1A1A1A;
 }
 
+/* 资源库全幅壳把高度一路传下去：main（flex-col）> .content-swap（ShellRoute 包的那层）
+   > [data-library-shell]（flex-1）。.content-swap 默认是 block，在 flex 容器里不会自动长高，
+   不补这条壳底会停在内容高度、铺不到窗口底（2026-12-22 实测 405 vs 490）。 */
+.library-main > .content-swap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* 浅色下按钮/面板的细部：深色主题靠「加白」提亮，浅色主题要「压一层墨」 */
+/* ── 资源库全幅壳侧栏的纸面材质（2026-12-22）──
+   底色走 bg-surface-dark（.paper-light 下即 rice-200 #E2DCD0），这里只叠
+   「和官网其他页面一致」的材质：噪声颗粒 + 靛青/赭石两团极淡墨晕，
+   写法照 .paper-light nav.bm-nav 的 background-image 三行。
+   必须用 background-color 而不是 background 简写（简写会把上面的 image 清掉）；
+   也不写死白底 —— 纸面下是 rice-200（沿官网 token），深色下自然是深墨。
+   只挂 .library-side：脱开 .paper-light 时（未登录）侧栏仍是深墨底。 */
+.paper-light .library-side {
+  background-color: var(--color-surface-dark);
+  background-image:
+    var(--glass-grain),
+    radial-gradient(circle at 6% -60%, rgba(46, 90, 107, 0.12) 0%, transparent 58%),
+    radial-gradient(circle at 92% -50%, rgba(184, 115, 51, 0.10) 0%, transparent 56%);
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-size: 140px 140px, 100% 100%, 100% 100%;
+}
+
 .paper-light .chip-ink {
   background-color: rgba(26, 26, 26, 0.05);
 }
