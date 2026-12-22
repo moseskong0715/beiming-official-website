@@ -240,6 +240,8 @@ export function MaterialListPage() {
       {featuredShown.length > 0 && (
         <section className="mb-6">
           <h2 className="mb-3 text-xs font-medium text-text-muted">精选</h2>
+          {/* 与主体网格同一套列定义：精选只有一张时也只占一格，
+              不会被撑满整行（那样看着像大卡和下面的小卡错位）。 */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {featuredShown.slice(0, 3).map((material) => (
               <Link
