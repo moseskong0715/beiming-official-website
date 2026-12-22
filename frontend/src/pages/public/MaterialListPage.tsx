@@ -9,12 +9,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { PageLayout } from '../../components/layout/PageLayout'
+import { LibraryShell } from '../../components/library/LibraryShell'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { EmptyState } from '../../components/feedback/EmptyState'
 import { ErrorState } from '../../components/feedback/ErrorState'
 import { Pagination } from '../../components/data-display/Pagination'
-import { Seal } from '../../components/common/Seal'
-import { InkStroke } from '../../components/common/InkStroke'
 import { useRequest } from '../../hooks/useRequest'
 import { usePagination } from '../../hooks/usePagination'
 import { getFeaturedMaterials, getMaterialCategories, getMaterials } from '../../api/modules/public'
@@ -128,92 +127,74 @@ export function MaterialListPage() {
 
   return (
     <PageLayout variant="public">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-2">
-        <h1 className="font-display text-2xl text-indigo flex items-center gap-2">
-          <Seal text="素" />
-          素材精选
-        </h1>
-        {data && <span className="text-xs text-text-muted mt-2">共 {data.total} 份公开素材</span>}
-      </div>
-      <InkStroke className="mb-6" />
-
-      {featuredShown.length > 0 && (
-        <section className="mb-8">
-          <h2 className="font-display text-lg text-ochre mb-3">精选</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {featuredShown.slice(0, 3).map((material) => (
-              <Link
-                key={material.materialId}
-                to={`/materials/${material.materialId}`}
-                className="panel-ink overflow-hidden block hover:border-indigo transition-colors"
-              >
-                <Cover material={material} className="w-full aspect-video" />
-                <div className="p-3">
-                  <p className="text-sm text-text-primary truncate">{material.title}</p>
-                  <p className="text-xs text-text-muted mt-0.5 truncate">{material.authorName}</p>
-                  <div className="mt-2">
-                    <MetaLine material={material} />
-                  </div>
-                </div>
-              </Link>
-            ))}
+      <LibraryShell
+        trail={['资源库', '素材库']}
+        actions={data ? <span className="text-xs text-text-muted">共 {data.total} 份公开素材</span> : undefined}
+        bar={
+          <div className="flex flex-wrap items-center gap-2">
+            <form onSubmit={submitSearch} role="search" className="flex gap-2">
+              <input
+                type="search"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="搜索素材标题"
+                aria-label="搜索素材"
+                className="bg-surface border border-rim text-text-primary px-3 py-1.5 text-sm w-52
+                  placeholder:text-text-muted focus:border-indigo outline-none"
+              />
+              <button type="submit" className="btn-ink text-xs px-3 py-1.5 flex items-center gap-1">
+                <Search size={13} />
+                搜索
+              </button>
+            </form>
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value)
+                reset()
+              }}
+              aria-label="按类型筛选"
+              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+            >
+              {KIND_OPTIONS.map((option) => (
+                <option key={option.value || 'all'} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={categoryId}
+              onChange={(e) => {
+                setCategoryId(e.target.value)
+                reset()
+              }}
+              aria-label="按分类筛选"
+              className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
+            >
+              <option value="">全部分类</option>
+              {categories.map((category) => (
+                <option key={category.categoryId} value={category.categoryId}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            {filtered && (
+              <button onClick={clearFilters} className="text-xs text-ochre hover:text-indigo">
+                清除筛选
+              </button>
+            )}
           </div>
-        </section>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <form onSubmit={submitSearch} role="search" className="flex gap-2">
-          <input
-            type="search"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="搜索素材标题"
-            aria-label="搜索素材"
-            className="bg-surface border border-rim text-text-primary px-3 py-1.5 text-sm w-52
-              placeholder:text-text-muted focus:border-indigo outline-none"
-          />
-          <button type="submit" className="btn-ink text-xs px-3 py-1.5 flex items-center gap-1">
-            <Search size={13} />
-            搜索
-          </button>
-        </form>
-        <select
-          value={kind}
-          onChange={(e) => {
-            setKind(e.target.value)
-            reset()
-          }}
-          aria-label="按类型筛选"
-          className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
-        >
-          {KIND_OPTIONS.map((option) => (
-            <option key={option.value || 'all'} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={categoryId}
-          onChange={(e) => {
-            setCategoryId(e.target.value)
-            reset()
-          }}
-          aria-label="按分类筛选"
-          className="bg-surface border border-rim text-text-primary px-2 py-1.5 text-xs outline-none focus:border-indigo"
-        >
-          <option value="">全部分类</option>
-          {categories.map((category) => (
-            <option key={category.categoryId} value={category.categoryId}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        {filtered && (
-          <button onClick={clearFilters} className="text-xs text-ochre hover:text-indigo">
-            清除筛选
-          </button>
-        )}
-      </div>
+        }
+        statusLeft={data ? `共 ${data.total} 项` : '共 0 项'}
+        aside={
+          <>
+            <p className="text-xs font-medium text-text-primary">素材库</p>
+            <p className="text-[11px] leading-relaxed text-text-muted">
+              玩家投稿的图片、视频与建筑截图分区。素材是独立模块，有自己的投稿与审核链路。
+            </p>
+          </>
+        }
+      >
 
       {loading && <LoadingState />}
 
@@ -256,23 +237,47 @@ export function MaterialListPage() {
         />
       )}
 
+      {featuredShown.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-3 text-xs font-medium text-text-muted">精选</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {featuredShown.slice(0, 3).map((material) => (
+              <Link
+                key={material.materialId}
+                to={`/materials/${material.materialId}`}
+                className="block overflow-hidden rounded-[8px] border border-rim bg-surface transition-colors hover:border-rim-active"
+              >
+                <Cover material={material} className="w-full aspect-video" />
+                <div className="p-3">
+                  <p className="truncate text-sm text-text-primary">{material.title}</p>
+                  <p className="mt-0.5 truncate text-xs text-text-muted">{material.authorName}</p>
+                  <div className="mt-2">
+                    <MetaLine material={material} />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {!loading && !error && data && data.items.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {data.items.map((material) => (
             <Link
               key={material.materialId}
               to={`/materials/${material.materialId}`}
-              className="panel-ink overflow-hidden block hover:border-indigo transition-colors"
+              className="block overflow-hidden rounded-[8px] border border-rim bg-surface transition-colors hover:border-rim-active"
             >
               <Cover material={material} className="w-full aspect-video" />
               <div className="p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm text-text-primary truncate">{material.title}</p>
-                  {material.featured && <span className="text-[10px] text-ochre shrink-0">★ 精选</span>}
+                  <p className="truncate text-sm text-text-primary">{material.title}</p>
+                  {material.featured && <span className="shrink-0 text-[10px] text-ochre">★ 精选</span>}
                 </div>
-                <p className="text-xs text-text-muted mt-0.5 truncate">{material.authorName}</p>
+                <p className="mt-0.5 truncate text-xs text-text-muted">{material.authorName}</p>
                 {material.summary && (
-                  <p className="text-xs text-text-muted mt-1">{leadSentence(material.summary)}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-text-muted">{leadSentence(material.summary)}</p>
                 )}
                 <div className="mt-2">
                   <MetaLine material={material} />
@@ -286,6 +291,7 @@ export function MaterialListPage() {
       {!loading && !error && data && data.total > pageSize && (
         <Pagination page={page} pageSize={pageSize} total={data.total} onChange={goTo} />
       )}
+      </LibraryShell>
     </PageLayout>
   )
 }
