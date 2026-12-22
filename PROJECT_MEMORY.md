@@ -4523,3 +4523,24 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 - `npx vitest run` **593/593**；`npm run build` 过；三处 hash 一致 `index-5JKABuNr.js`。
 
 **教训**：把自己画的一层不透明底色铺在整个内容区，等于把站里那套「纸在壳底下、内容透明」的结构作废 —— 以后给全幅壳定底色，先看这个位置原本是不是靠下层透上来的。
+
+### 追加（2026-12-23 03:1x）：资源库完整验收一轮，修掉四处
+
+花蝉：「再检验一遍，是否贴合北冥官网风格，是否足够优雅，功能实现是否完全，不够格的自己修改」。
+
+**查实并修掉的**
+1. **375 窄屏正文被挤成 143px**（最严重，功能级）。左栏 232 常驻 + 右抽屉 62 常驻，375 宽下正文只剩 143，表格 303 宽横溢。改：`max-lg` 下两侧都转覆盖式浮层（左栏 `-translate-x-full` ↔ 0，宽固定 232），shell 顶栏加一颗菜单键（`lg:hidden`），补遮罩。
+   - 复测：375 下 content `{x:0,w:375}`、`scrollWidth === clientWidth`、文档无横向溢出。
+2. **窄屏两套折叠状态混用会互相污染**。桌面 `collapsed`（宽度变形 232↔78）和窄屏 `mobileOpen`（位移进出）必须是两个独立 state —— 混成一套会让 `width` 过渡叠 `translate`，动画中途露白。另：窄屏点左栏那颗「收起」箭头原来走的是 `toggleSide`，会把 `library_side_collapsed` 落盘，桌面再打开莫名变成图标条。改成 `matchMedia('(max-width:1023px)')` 分流，窄屏只关抽屉、不写盘。
+3. **面包屑只有一级「资源库」**，和左栏选中项重复、还不可点。补成「首页 / 资源库」，中间项可点。
+4. **左栏品牌 logo 与导航图标左沿差 16px**（logo x20 / 图标 x36），品牌行与导航之间也没分隔。改 `pl-[22px]` 对齐到同一条竖线，品牌行下补一道 `h-px bg-rim`；两条分隔线统一到与导航项同宽（x14..217）。
+5. 资源库表头 `text-[11px]` → `text-[13px]`，归到站内 caption 档（ServerStatusPage 表格用的也是 11px，但那张表是紧凑数据表，资源库是主内容列表，两回事）。
+6. 右抽屉关闭键原来 `opacity-0` 只在 hover 显形 —— 触屏没有 hover，等于没有关闭入口。改窄屏常显。
+
+**qa 判据与踩的坑**
+- `vision_analyze` 这轮反复 `Request timed out`（720 宽也挂），改成数值化验收：`getBoundingClientRect` 量几何 + PIL 量像素 std/前后差 + `scrollWidth vs clientWidth` 判溢出。
+- 视觉评审会把 **`PixelWatermark` 的像素水印和 `ink-blob` 墨晕误认成 UI 元素**（说右边缘有个「0」徽标抢视线、右下角有浮动按钮）。查 `position:fixed/absolute` 清单就能分辨：`bm-wm-float` / `ink-blob` / `pointer-events-none` 全是装饰层，不是控件。**别照着这类"评审意见"去改公共组件。**
+- 遮罩从 y=73 开始（顶栏下沿），因为 shell 在 `main`（`z-10`）里、顶栏是同级 sticky。顶栏不被压暗是**有意的**：它是公共组件，本轮不动。
+- 部署要盯 dist 与容器同步：这轮出现过一次 `frontend/dist` 已更新到 `BaTlNPv5` 但容器还是 `BcVdOqp3`（改了代码后只 build 没 rebuild 镜像），复测会拿到旧行为、误判「改了没生效」。
+
+**验收**：`tsc` 0 错、`vitest` **593/593**、`npm run build` 过；18080 四档几何全对（1440 side 232/content 1146/rail 62、1024、766 覆盖式、375 content 375 无溢出）；三处 hash 一致 `index-B9Au36qC.js`。
