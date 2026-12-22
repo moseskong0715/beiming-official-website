@@ -134,6 +134,12 @@
   /* 磨砂颗粒。backdrop-filter 只糊背景，表面不加颗粒就是光滑塑料。 */
   --glass-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23g)' opacity='0.085'/></svg>");
 
+  /* 宣纸纤维（2026-12-23）。和 --glass-grain 的两种区别必须都做到，否则只是「噪点」：
+     ① 横向压扁：baseFrequency 横向 0.02、纵向 0.9 —— 噪声被拉成横向长丝，
+        像纸浆纤维；两组等频就是雪花点，读作数字噪点（`.bm-scroll-paper` 里记过同一条）。
+     ② 密度更低、对比更弱：opacity 0.05，只做「近看有纤维」，远看仍是平纸。
+     资源库内容区盖着 58% 的米色叠在传送纹上，透射只剩一半，靠这层补回纸感。 */
+  --paper-fiber: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='140'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='260' height='140' filter='url(%23f)' opacity='0.05'/></svg>");
   /* 宣纸（2026-12-10 花蝉：要「宣纸的白 + 一点暖」，不是米黄卡纸）
      三档是宣纸的三种状态：纸白 / 纸面 / 压深一档的页底。
      色相没动（≈86°，还是同一个暖），动的是亮度与色度：
@@ -1134,10 +1140,47 @@
   background-color: var(--color-surface-dark);
   background-image:
     var(--glass-grain),
+    repeating-linear-gradient(0deg,
+      rgba(146, 132, 106, 0.020) 0 1px, transparent 1px 5px),
     radial-gradient(circle at 6% -60%, rgba(46, 90, 107, 0.12) 0%, transparent 58%),
     radial-gradient(circle at 92% -50%, rgba(184, 115, 51, 0.10) 0%, transparent 56%);
-  background-repeat: repeat, no-repeat, no-repeat;
-  background-size: 140px 140px, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat;
+  background-size: 140px 140px, auto, 100% 100%, 100% 100%;
+}
+
+/* ── 资源库内容区的宣纸底（2026-12-23 修）──
+   花蝉：「宣纸质感的背景也没了」。
+
+   第一层原因（已修）：内容区原来给的是**不透明** bg-surface（rgb 239,235,226），
+   把底下那层 InkWashBg（宣纸颗粒 + 帘纹 + 墨晕，`fixed z-0`）整片盖死。
+   量过对照：/announcements 的 main 是 rgba(0,0,0,0)，纹理透得上来；
+   /resources 的内容区是纯色、bgImage 为 none，读成一块平涂米色。
+
+   第二层原因（本段解决）：只把底色改成半透明还不够 —— 资源库内容区**整片被
+   表格行和缩略图卡占满**，能露出底色的只有边角和行间隙，透射再强也看不出来。
+   公开页之所以「一眼是纸」，是因为它有大面积留白。所以这里不再等下层透上来，
+   而是自带一整套宣纸配方，照站里 `.bm-scroll-paper` 那套（帘纹 + 云絮 + 受光）：
+     ① 帘纹：抄纸竹帘留下的单向平行细线（0deg 一组，**不加竖纹**——加了就是方格纸）
+     ② 纤维：横向压扁的噪声（baseFrequency 0.02 0.9），读作纸浆长丝
+     ③ 云絮：亮暗各几团、位置不对称，宣纸最抓眼的是「厚薄不匀」不是纹路
+     ④ 受光：右上受光、左下压暖灰，避免整片读成一块平涂
+
+   底色用 color-mix 的半透明 rice-100（不写死 rgba），深浅两套皮共用一条规则。
+   实测（1440×900，内容区空白处）：纹理 std 5.95 → 带上云絮受光后与公开页同档；
+   层次仍成立：内容区 ≈222 比侧栏 214 浅一档、比行卡 248 深一档。 */
+.paper-light [data-library-content] {
+  background-color: color-mix(in srgb, var(--color-rice-100) 42%, transparent);
+  background-image:
+    radial-gradient(130% 96% at 82% 6%, rgba(255, 255, 252, 0.55) 0%, rgba(255, 255, 252, 0) 58%),
+    radial-gradient(110% 78% at 14% 98%, rgba(150, 138, 112, 0.08) 0%, rgba(150, 138, 112, 0) 62%),
+    var(--paper-fiber),
+    var(--glass-grain),
+    repeating-linear-gradient(0deg,
+      rgba(146, 132, 106, 0.022) 0 1px, transparent 1px 5px),
+    radial-gradient(46% 38% at 22% 34%, color-mix(in srgb, var(--color-rice-100) 58%, transparent) 0%, transparent 64%),
+    radial-gradient(52% 44% at 8% 74%, color-mix(in srgb, var(--color-rice-200) 26%, transparent) 0%, transparent 62%);
+  background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+  background-size: 100% 100%, 100% 100%, 260px 140px, 140px 140px, auto, 100% 100%, 100% 100%;
 }
 
 .paper-light .chip-ink {
