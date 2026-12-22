@@ -1127,8 +1127,10 @@
    写法照 .paper-light nav.bm-nav 的 background-image 三行。
    必须用 background-color 而不是 background 简写（简写会把上面的 image 清掉）；
    也不写死白底 —— 纸面下是 rice-200（沿官网 token），深色下自然是深墨。
-   只挂 .library-side：脱开 .paper-light 时（未登录）侧栏仍是深墨底。 */
-.paper-light .library-side {
+   只挂 .library-side / .library-rail：脱开 .paper-light 时（未登录）两侧仍是深墨底。
+   右抽屉和左栏是同一档材质 —— 云盘那套左右都是白底同色，纸面上也就都取 rice-200。 */
+.paper-light .library-side,
+.paper-light .library-rail {
   background-color: var(--color-surface-dark);
   background-image:
     var(--glass-grain),

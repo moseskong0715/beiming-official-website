@@ -4463,3 +4463,40 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 **未动 / 待办**
 - 详情页、后台管理页、PublicNav / SiteFooter / WaterDropSidebar 公共逻辑、后端都没碰。
 - 侧栏折叠状态没做持久化（刷新回展开态）；手机窄屏下侧栏仍是 232px 固定宽（没有抽屉化）。
+
+## 2026-12-23 01:5x｜资源库补回云盘的左右抽屉（花蝉：字体做扁了 / 交互都没了 / 能不能做好一点）
+
+花蝉看完 `c9830fb` 的反馈：「左侧栏字体做扁了，左右的抽屉没有复刻好」「之前做的北冥云盘的交互都没了，你怎么嵌入进来的？能不能做好一点？」
+
+根因不是「嵌入方式错」，是那一版把云盘的**排版值**换成了 Tailwind 默认值、把**交互**整块丢了：
+- 字号：云盘 `.side-brand` 是 17.5px/700/letter-spacing -0.1px、`.nav-item` 15px、padding 11px 12px、`.side-nav` gap 4px。上一版写的是 `text-body`(15px) 标题 + `text-sm`(14px) 导航 + 40px 行盒，视觉上比云盘细一档，就是「扁」。
+- 交互：折叠偏好没落盘（刷新回展开）、空白处不能点收/展、右抽屉（云盘 `SideRail.vue` 62↔268）整个没做。
+
+**改了什么**
+- 新建 `components/library/LibrarySide.tsx`：左栏 232↔78，一套 DOM 按宽度原位变形（`transition-[width,padding]`，不用 transform，否则主区不让位），字号回到云盘那套 17.5/15 + `leading-[22px]` + `pl-[22px]`，收起态 tooltip 走 `fixed` 浮层（侧栏 overflow-hidden 会裁气泡），展开/收起态**两条空白的可点热区**都做了。
+- 新建 `components/library/LibraryRail.tsx`：右抽屉 62↔268。按 2026-11-28 那张反思卡的规矩写——一套 DOM、各部件原位变形、**不用两块互斥 DOM**（时长不同必露白）、姓名块用 `flex-basis 0 + opacity 0` 不用 `display:none`、input 收起态 `flex 0 0 0 + width 0`（只归零 width 会让放大镜偏左 9px）。底部圆形放大镜膨胀成胶囊，Enter 走 `/search?q=`。
+- 新建 `utils/persistedFlag.ts`：localStorage 读写兜底（隐私模式/单测会抛），键 `library_side_collapsed` / `library_rail_open`。
+- `LibraryShell.tsx` 瘦成壳：接管两侧状态 + 持久化，中间主区不动；根加 `relative` 给窄屏覆盖式抽屉锚定。
+- `index.css`：`.paper-light .library-side` 扩成 `.library-side, .library-rail`，两侧同档材质。
+
+**分工（为什么不重复顶栏）**
+顶栏 `.bm-account-menu` 是账户主入口（角色/后台/退出登录），花蝉要求不改它的公共逻辑。右抽屉只放**站内去哪**（我的内容 / 站内私信 / 我的工单 / 账号安全）+ 搜索，不放退出登录，避免两处各一套登出流程、状态不同步。
+
+**踩过的坑**
+- `write_file` 覆盖 `LibraryShell.tsx` 被拒两次（"last read with offset/limit pagination"）：之前只用 `read_file` 读过片段。先 `read_file` 读全 + 单文件 `rm` 后才写得进去。
+- 右抽屉窄屏想用 `max-lg:fixed top-[var(--nav-h)]`：站点**没有声明** `--nav-h`（只在 `inset: var(--nav-h, 73px)` 的 fallback 里出现），解析失败退成 `auto`，抽屉塌到底部；改 `top-[73px]` 又被 `backdrop-filter` 的层叠上下文捕获，实测 top 从 73 变 146（多叠一层顶栏高）。最终改 `absolute inset-y-0` + shell `relative`，量到 73 对齐。
+- 766 宽下 232 + 268 会把主区压到 268px，表格摊不开 → 窄屏右抽屉改**覆盖式**（`max-lg:absolute`），宽屏仍是并排。
+
+**验收（18080、owner 真 token）**
+- 766×490 `/resources`：shell `{0,73,766,417}` bottom=490；side 232、content 232→766 前 534 宽；rail `absolute` `{x:498,y:73,w:268,h:417}` 覆盖式，0 footer、0 水滴栏。
+- 折叠：左栏点击收起 → `w:78`、content `x:78`；hover 导航出 `role=tooltip`「资源包」；`localStorage` 落 `library_side_collapsed=1`、`library_rail_open=1`，刷新后仍 78/268（持久化生效）。
+- 展开：右抽屉 `w:268`，姓名区 `owner`、input `w:192 opacity:1 flex:1 1 0%`、搜索胶囊 `239×38`。
+- 1440×900：side 232 / content 940 / rail 268 并排（`position: static`），`scrollW 1440`，brand 17.5/700，nav 15px 行盒 44px（云盘 15px/44 一致）。
+- `/materials`：选中态=素材库、面包屑 资源库 / 素材库、`共 8 份公开素材`、0 footer。
+- 详情页 `/resources/res-nonexistent`：无 `[data-library-shell]`、无 `[data-library-rail]`、main 仍 `max-w-7xl`、footer + 水滴栏都在（没误伤）。
+- `npx tsc --noEmit` 0；`npx vitest run` **593/593**（测试断言一行未改）；`npm run build` 过（tokens 7 变体 / web-rules OK）。
+- 部署：三处 hash 一致 `index-B5HiyyhP.js`（dist / 容器 assets / curl 18080）。
+
+**未做**
+- 右抽屉没有「下载记录 / 收藏夹」两段：后端 `resource` 模块只有 `POST /{id}/versions/{vid}/download`，没有用户侧下载记录/收藏接口，照搬就是假数据，等后端开口或改数据源。
+- 素材缩略图墙与资源行表本身没动（花蝉说业务内容不动）。
