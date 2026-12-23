@@ -22,6 +22,26 @@ import type { PageResult } from '../../types/api'
 // 视差区块容器
 // ═══════════════════════════════════════════════
 
+function SectionSeam() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none relative z-[5] h-0">
+      <div
+        className="absolute inset-x-0 -top-14 h-28 md:-top-20 md:h-40"
+        style={{
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          maskImage:
+            'linear-gradient(to bottom, transparent 0%, black 38%, black 62%, transparent 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to bottom, transparent 0%, black 38%, black 62%, transparent 100%)',
+          background:
+            'linear-gradient(to bottom, transparent 0%, rgba(26, 26, 26, 0.22) 50%, transparent 100%)',
+        }}
+      />
+    </div>
+  )
+}
+
 function ParallaxSection({
   bgImage,
   children,
@@ -491,11 +511,17 @@ export function HomePage() {
           tabIndex={-1} 是被 href="#main-content" 聚焦所必需：没有它浏览器只滚动、焦点不动。 */}
       <main id="main-content" tabIndex={-1}>
         <HeroSection />
+        <SectionSeam />
         <StatusBlock />
+        <SectionSeam />
         <AnnounceBlock />
+        <SectionSeam />
         <GuidesResourcesBlock />
+        <SectionSeam />
         <MembersBlock />
+        <SectionSeam />
         <ActivityChangelogBlock />
+        <SectionSeam />
       </main>
       <FooterBlock />
     </div>
