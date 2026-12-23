@@ -347,11 +347,11 @@ export function PostDetailPage() {
     run: runComments,
   } = useRequest<PageResult<unknown>>()
 
+  const [searchParams, setSearchParams] = useSearchParams()
   const [comment, setComment] = useState('')
   const [commentError, setCommentError] = useState('')
   const [commentNotice, setCommentNotice] = useState('')
   const [posting, setPosting] = useState(false)
-  const [liked, setLiked] = useState(false)
   // 两档权限，别混成一个：
   // · 审核（通过/驳回/要求修改）后端放 HELPER —— 协助者管内容；
   // · 管理（置顶/下线/删除）只放 ADMIN/OWNER，HELPER 调只会拿到 403。
@@ -367,41 +367,64 @@ export function PostDetailPage() {
   const [manageBusy, setManageBusy] = useState('')
   const [manageNotice, setManageNotice] = useState('')
   const [manageError, setManageError] = useState('')
-  const [pinnedNow, setPinnedNow] = useState(false)
-  // 2026-12-09 投票：帖子上挂的投票。post.pollId 有值才去拉，没投票就是 null，不渲染。
-  const [poll, setPoll] = useState<CommunityPoll | null>(null)
+  // 对 rawPost 的局部交互覆盖（点赞 / 收藏 / 置顶）：rawPost 换新引用时自动失效，避免 effect 同步 setState。
+  const [postOverrides, setPostOverrides] = useState<{
+    source: unknown
+    liked?: boolean
+    likeCount?: number
+    favorited?: boolean
+    favoriteCount?: number
+    pinned?: boolean
+  } | null>(null)
+  // 2026-12-09 投票：按 pollId 绑定结果，换帖或无投票时自动视为 null，避免 effect 同步清空。
+  const [pollState, setPollState] = useState<{
+    pollId: string
+    poll: CommunityPoll | null
+    error: string
+  } | null>(null)
   const [pollBusy, setPollBusy] = useState(false)
-  const [pollError, setPollError] = useState('')
   // 审核员最需要知道「这篇被举报了」：只有进后台举报台才看得见的话，帖子页面等于瞎的。
-  const [openReportCount, setOpenReportCount] = useState<number | null>(null)
-  const [likeCount, setLikeCount] = useState(0)
-  const [favorited, setFavorited] = useState(false)
-  const [favoriteCount, setFavoriteCount] = useState(0)
+  const [openReportState, setOpenReportState] = useState<{
+    postId: string
+    count: number | null
+  } | null>(null)
   const [actionError, setActionError] = useState('')
   const [commentLikes, setCommentLikes] = useState<Record<string, { liked: boolean; count: number }>>({})
   const [commentLikeBusyId, setCommentLikeBusyId] = useState<string | null>(null)
   const [commentLikeErrors, setCommentLikeErrors] = useState<Record<string, string>>({})
-  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  // 从列表页右键「举报」跳过来时带 ?report=1：初始化时直接展开面板，effect 只负责清掉参数。
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(() =>
+    searchParams.get('report') === '1' ? { type: 'POST' } : null,
+  )
   const [reportSubmitting, setReportSubmitting] = useState(false)
   const [reportError, setReportError] = useState('')
   const [reportDone, setReportDone] = useState(false)
   const replyBoxRef = useRef<HTMLDivElement>(null)
   const replyRef = useRef<HTMLTextAreaElement>(null)
 
-  // 从列表页右键「举报」跳过来时带 ?report=1：直接把面板展开，省一次点击；随后把参数清掉，
-  // 免得刷新或后退又弹一遍。
-  const [searchParams, setSearchParams] = useSearchParams()
   useEffect(() => {
     if (searchParams.get('report') !== '1') return
-    setReportError('')
-    setReportDone(false)
-    setReportTarget({ type: 'POST' })
     const next = new URLSearchParams(searchParams)
     next.delete('report')
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
   const post = rawPost ? toPost(rawPost) : null
+  const activeOverride = postOverrides?.source === rawPost ? postOverrides : null
+  const rawPostMeta = rawPost as { favoritedByMe?: unknown; favoriteCount?: unknown } | null
+  const liked = activeOverride?.liked ?? (post?.likedByMe === true)
+  const likeCount = activeOverride?.likeCount ?? (post?.likeCount ?? 0)
+  const favorited = activeOverride?.favorited ?? (rawPostMeta?.favoritedByMe === true)
+  const favoriteCount =
+    activeOverride?.favoriteCount ?? (typeof rawPostMeta?.favoriteCount === 'number' ? rawPostMeta.favoriteCount : 0)
+  const pinnedNow = activeOverride?.pinned ?? (post?.pinned === true)
+  const currentPollId = post?.pollId
+  const poll = currentPollId && pollState?.pollId === currentPollId ? pollState.poll : null
+  const pollError = currentPollId && pollState?.pollId === currentPollId ? pollState.error : ''
+  const openReportCount =
+    postId && (canReview || canManage) && openReportState?.postId === postId
+      ? openReportState.count
+      : null
   const postStatus = post?.status ?? ''
   // 后端 reviewPost 只在这些状态受理审核动作，其余一律 409/49011。
   const needsReview = postStatus === 'PENDING_REVIEW' || postStatus === 'NEEDS_CHANGES'
@@ -430,65 +453,46 @@ export function PostDetailPage() {
     runComments(() => getComments(postId, { pageSize: 100, sort: 'createdAt_asc' }))
   }, [run, runComments, postId, canReview, canManage])
 
-  // 依赖原始响应而不是适配后的 post 对象：后者每次渲染都是新引用，
-  // 会让这个 effect 每轮都跑并把点赞后的计数重置回详情接口的值。
-  useEffect(() => {
-    const current = rawPost ? toPost(rawPost) : null
-    if (!current) return
-    setLikeCount(current.likeCount)
-    // 刷新后保持「已赞」状态，否则用户会以为没点上、再点一次实际是取消。
-    setLiked(current.likedByMe === true)
-    const raw = rawPost as { favoritedByMe?: unknown; favoriteCount?: unknown } | null
-    setFavorited(raw?.favoritedByMe === true)
-    setFavoriteCount(typeof raw?.favoriteCount === 'number' ? raw.favoriteCount : 0)
-    setPinnedNow(current.pinned === true)
-  }, [rawPost])
-
   // 2026-12-09 投票：只有帖子挂了一个 pollId 才去拉。拉不到就当没有投票显示，
   // 但不能静默 —— 出现 pollId 说明作者确实建了投票，失败时要给一句提示。
   useEffect(() => {
-    const currentPollId = rawPost ? toPost(rawPost)?.pollId : undefined
-    if (!currentPollId) {
-      setPoll(null)
-      setPollError('')
-      return
-    }
+    if (!currentPollId) return
     let alive = true
-    setPollError('')
     void getPoll(currentPollId)
       .then((raw) => {
         if (!alive) return
-        setPoll(toPoll(raw))
+        setPollState({ pollId: currentPollId, poll: toPoll(raw), error: '' })
       })
       .catch((err) => {
         if (!alive) return
-        setPoll(null)
         // 404/49003 是正常中间态：投票建好还是 DRAFT，要管理员开放才对所有人可见。
         // 这里不能报「加载失败」——作者会以为建坏了，读者会以为站点出问题。
-        if (err instanceof ApiError && (err.code === 49003 || err.code === 49001)) {
-          setPollError('这篇帖子的投票还没开放，等管理员开放后就能投。')
-        } else {
-          setPollError('投票加载失败，刷新页面再试。')
-        }
+        const message =
+          err instanceof ApiError && (err.code === 49003 || err.code === 49001)
+            ? '这篇帖子的投票还没开放，等管理员开放后就能投。'
+            : '投票加载失败，刷新页面再试。'
+        setPollState({ pollId: currentPollId, poll: null, error: message })
       })
     return () => {
       alive = false
     }
-  }, [rawPost])
+  }, [currentPollId])
 
   // 待处理举报数：只看 OPEN；拉不到就不显示，不拿 0 冒充「没人举报」。
   useEffect(() => {
-    if (!postId || !(canReview || canManage)) {
-      setOpenReportCount(null)
-      return
-    }
+    if (!postId || !(canReview || canManage)) return
     let alive = true
     void getAdminReports({ targetType: 'POST', targetId: postId, status: 'OPEN', pageSize: 1 })
       .then((page) => {
-        if (alive) setOpenReportCount(typeof page?.total === 'number' ? page.total : null)
+        if (alive) {
+          setOpenReportState({
+            postId,
+            count: typeof page?.total === 'number' ? page.total : null,
+          })
+        }
       })
       .catch(() => {
-        if (alive) setOpenReportCount(null)
+        if (alive) setOpenReportState({ postId, count: null })
       })
     return () => {
       alive = false
@@ -550,13 +554,17 @@ export function PostDetailPage() {
    */
   const handleVote = async (optionIds: string[], customText?: string) => {
     if (!poll) return
-    setPollError('')
+    setPollState({ pollId: poll.pollId, poll, error: '' })
     setPollBusy(true)
     try {
       const updated = await votePoll(poll.pollId, optionIds, `vote-${poll.pollId}-${Date.now()}`, customText)
-      setPoll(toPoll(updated))
+      setPollState({ pollId: poll.pollId, poll: toPoll(updated), error: '' })
     } catch (err) {
-      setPollError(err instanceof ApiError ? err.message : '投票失败，请稍后再试。')
+      setPollState({
+        pollId: poll.pollId,
+        poll,
+        error: err instanceof ApiError ? err.message : '投票失败，请稍后再试。',
+      })
     } finally {
       setPollBusy(false)
     }
@@ -570,8 +578,12 @@ export function PostDetailPage() {
         likeCount?: unknown
       } | null
       const next = result && typeof result.likeCount === 'number' ? result.likeCount : undefined
-      if (typeof next === 'number') setLikeCount(next)
-      setLiked(!liked)
+      setPostOverrides((prev) => ({
+        ...(prev?.source === rawPost ? prev : {}),
+        source: rawPost,
+        liked: !liked,
+        ...(typeof next === 'number' ? { likeCount: next } : {}),
+      }))
     } catch (e) {
       setActionError(e instanceof Error ? e.message : '操作失败，请稍后重试。')
     }
@@ -589,8 +601,12 @@ export function PostDetailPage() {
         favoriteCount?: unknown
       }
       const next = result && typeof result.favoriteCount === 'number' ? result.favoriteCount : undefined
-      setFavorited(!favorited)
-      if (typeof next === 'number') setFavoriteCount(next)
+      setPostOverrides((prev) => ({
+        ...(prev?.source === rawPost ? prev : {}),
+        source: rawPost,
+        favorited: !favorited,
+        ...(typeof next === 'number' ? { favoriteCount: next } : {}),
+      }))
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : '操作失败，请稍后再试。')
     }
@@ -650,11 +666,19 @@ export function PostDetailPage() {
       const base = { reason: trimmed, idempotencyKey: `admin-${action}-${postId}-${Date.now()}` }
       if (action === 'pin') {
         await pinPost(postId, base)
-        setPinnedNow(true)
+        setPostOverrides((prev) => ({
+          ...(prev?.source === rawPost ? prev : {}),
+          source: rawPost,
+          pinned: true,
+        }))
         setManageNotice('已置顶，列表里会排在最前面。')
       } else if (action === 'unpin') {
         await unpinPost(postId, base)
-        setPinnedNow(false)
+        setPostOverrides((prev) => ({
+          ...(prev?.source === rawPost ? prev : {}),
+          source: rawPost,
+          pinned: false,
+        }))
         setManageNotice('已取消置顶。')
       } else if (action === 'delete') {
         await deleteAdminPost(postId, base)
