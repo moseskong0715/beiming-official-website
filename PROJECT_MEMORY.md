@@ -4544,3 +4544,31 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 - 部署要盯 dist 与容器同步：这轮出现过一次 `frontend/dist` 已更新到 `BaTlNPv5` 但容器还是 `BcVdOqp3`（改了代码后只 build 没 rebuild 镜像），复测会拿到旧行为、误判「改了没生效」。
 
 **验收**：`tsc` 0 错、`vitest` **593/593**、`npm run build` 过；18080 四档几何全对（1440 side 232/content 1146/rail 62、1024、766 覆盖式、375 content 375 无溢出）；三处 hash 一致 `index-B9Au36qC.js`。
+
+### 追加（2026-12-23 09:4x）：资源库收尾 — 补 31 条测试 + 两侧抽屉 Esc/dialog
+
+花蝉：「把这些待完成的弄成可执行的优雅完备计划以及做好全量测试验证」。
+
+**计划**：`.local-docs/resource-drive-closeout-2026-12-23.md`（不入库，.gitignore 忽略）。
+列了 7 条待办，逐条核实后分了「本轮做 / 本轮不做」：
+
+- 本轮做 4 条：A 三组件零测试、B 抽屉无 Esc、C 窄屏无 dialog 语义、G 徽标字号（查完发现站内 11px 徽章是既有惯例，不改）。
+- 本轮不做 3 条（写进计划备查）：D 375 表格横滚、E 3 条数据下半屏空白、F 右抽屉无「下载记录/收藏」（后端没有接口）。
+
+**改了什么**
+- `LibraryShell`：`mobileOpen` 为真时挂 `window` 的 `keydown`，Esc → `setMobileOpen(false)`。
+- `LibraryRail`：`open` 为真时挂 Esc → `onClose()`。`onClose` 是父组件每次渲染新建的箭头函数，直接进依赖会让监听器每次重挂 → 用 `onCloseRef` 存最新值，effect 只依赖 `open`。（搜索框自己那条 Escape 在前，两路都调 `onClose` 是幂等的。）
+- `LibrarySide` 窄屏抽屉 `role="dialog" aria-modal`；`LibraryRail` 展开时 `role="dialog" aria-modal`。桌面是常驻列，不带。
+- `src/test/setup.ts`：补 `window.matchMedia` stub（jsdom 不实现，而 `toggleSide` 用它判 `(max-width:1023px)`），默认 `matches:false`＝桌面；测窄屏的用例自己覆写。
+
+**新增测试**（前三个组件 12-22 起一直零测试，`ls src/components/library/*.test.*` 是 0）：
+- `LibrarySide.test.tsx` 10 条：7 入口 href、选中态（含 `?type=` 切换、`/materials`）、收起态无文字+tooltip、dialog 语义、点导航调 `onNavigate`。
+- `LibraryRail.test.tsx` 10 条：4 捷径 href、data-open 切换、已登录/未登录、dialog 语义、Esc 开关（含收起态不触发）、遮罩、收起态点空白展开。
+- `LibraryShell.test.tsx` 11 条：面包屑「首页/资源库」、无 footer/无底栏、折叠写盘+重挂保持、**窄屏点收起不写盘**、菜单键 aria-expanded、窄屏 Esc 关、遮罩关、点导航自动收、右抽屉 Esc 收回。
+
+**验收**
+- `npx vitest run` → 109 文件 / **624 tests**（593 + 31）全绿，57.7s。
+- `npm run build`（`tsc -b`，含测试文件类型检查）过；`tokens OK`、`web-rules OK`。
+- `npx tsc -p tsconfig.app.json --noEmit` exit 0（**根目录 `npx tsc --noEmit` 是空检查，别信它**——知识库 12-02 / 12-10 记过两次）。
+- 18080 实测（375 / 1440）：窄屏开抽屉 `role=dialog aria-modal=true`、Esc 后 role 归 null、x 0→-232；右抽屉 Esc 后 open=false w=62 且 `library_rail_open=0`；1440 side 232 / content 1146 / rail 62 / 无溢出 / 面包屑「首页/资源库」。三处 hash 一致 `index-CR3ofXj_.js`。
+- 提交 `5bc8e08`。
