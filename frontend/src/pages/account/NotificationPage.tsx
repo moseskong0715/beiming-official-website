@@ -480,15 +480,23 @@ export function NotificationPage() {
                   </p>
                 )}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  {selected.actionUrl && (
-                    <a
-                      href={selected.actionUrl}
-                      className="btn-ink text-xs px-3 py-1"
-                      rel="noreferrer"
-                    >
-                      去处理
-                    </a>
-                  )}
+                  {selected.actionUrl &&
+                    (selected.actionUrl.startsWith('/') && !selected.actionUrl.startsWith('//') ? (
+                      <Link
+                        to={selected.actionUrl}
+                        className="btn-ink text-xs px-3 py-1"
+                      >
+                        去处理
+                      </Link>
+                    ) : (
+                      <a
+                        href={selected.actionUrl}
+                        className="btn-ink text-xs px-3 py-1"
+                        rel="noreferrer"
+                      >
+                        去处理
+                      </a>
+                    ))}
                   {!selected.read && !selected.archived && (
                     <button
                       onClick={() => void handleMarkRead(selected)}

@@ -128,4 +128,26 @@ describe('通知中心', () => {
     renderPage()
     expect(await screen.findByText('1 / 3')).toBeTruthy()
   })
+
+  it('站内 actionUrl 渲染为 SPA 链接，外链保留普通超链接', async () => {
+    const withAction = [
+      { ...notifications[0], actionUrl: '/admin/guides/guide-1' },
+      { ...notifications[1], actionUrl: 'https://example.com/help' },
+    ]
+    getMyNotifications.mockResolvedValue({
+      items: withAction,
+      page: 1,
+      pageSize: 20,
+      total: 2,
+    })
+    renderPage()
+    const link = await screen.findByRole('link', { name: '去处理' })
+    expect(link).toHaveAttribute('href', '/admin/guides/guide-1')
+    expect(link).not.toHaveAttribute('rel')
+
+    fireEvent.click(screen.getAllByText('考核结果已发布')[0])
+    const extLink = await screen.findByRole('link', { name: '去处理' })
+    expect(extLink).toHaveAttribute('href', 'https://example.com/help')
+    expect(extLink).toHaveAttribute('rel', 'noreferrer')
+  })
 })

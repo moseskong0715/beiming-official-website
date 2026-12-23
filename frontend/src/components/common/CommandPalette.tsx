@@ -82,19 +82,37 @@ export function CommandPalette() {
 
   const trimmed = term.trim()
 
+  const closePalette = useCallback(() => {
+    setOpen(false)
+    setTerm('')
+    setCursor(0)
+    setHits([])
+    setSearchFailed(false)
+    setSearching(false)
+  }, [])
+
   // 全局快捷键
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setOpen((v) => !v)
+        setOpen((v) => {
+          if (v) {
+            setTerm('')
+            setCursor(0)
+            setHits([])
+            setSearchFailed(false)
+            setSearching(false)
+          }
+          return !v
+        })
         return
       }
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') closePalette()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [closePalette])
 
   // 打开时聚焦 + 锁滚动
   useEffect(() => {
@@ -108,27 +126,12 @@ export function CommandPalette() {
     }
   }, [open])
 
-  // 关的时候把状态清干净，下次打开是空的
+  // 防抖搜索（关键词不足 2 字时通过派生值视为空结果，避免 effect 内同步 setState）
   useEffect(() => {
-    if (open) return
-    setTerm('')
-    setCursor(0)
-    setHits([])
-    setSearchFailed(false)
-  }, [open])
-
-  // 防抖搜索
-  useEffect(() => {
-    if (!open) return
-    if (trimmed.length < 2) {
-      setHits([])
-      setSearchFailed(false)
-      setSearching(false)
-      return
-    }
+    if (!open || trimmed.length < 2) return
     let alive = true
-    setSearching(true)
     const timer = window.setTimeout(() => {
+      setSearching(true)
       searchSite(trimmed, 8)
         .then((result) => {
           if (!alive) return
@@ -159,12 +162,16 @@ export function CommandPalette() {
     return JUMPS.filter((item) => `${item.label} ${item.keywords}`.toLowerCase().includes(trimmed.toLowerCase()))
   }, [trimmed])
 
+  const visibleSearchFailed = trimmed.length >= 2 ? searchFailed : false
+  const visibleSearching = trimmed.length >= 2 ? searching : false
+
   const rows = useMemo(() => {
+    const visibleHits = trimmed.length >= 2 ? hits : []
     const list: Array<{ key: string; label: string; hint?: string; act: () => void }> = []
     for (const jump of jumpMatches) {
       list.push({ key: `jump-${jump.to}`, label: jump.label, hint: '页面', act: () => navigate(jump.to) })
     }
-    for (const hit of hits) {
+    for (const hit of visibleHits) {
       if (!hit.url) continue
       list.push({
         key: `hit-${hit.id ?? hit.url}`,
@@ -174,17 +181,17 @@ export function CommandPalette() {
       })
     }
     return list
-  }, [jumpMatches, hits, navigate])
+  }, [jumpMatches, trimmed, hits, navigate])
 
   const choose = useCallback(
     (index: number) => {
       const row = rows[index]
       if (!row) return
       if (trimmed.length >= 2) writeRecent(trimmed)
-      setOpen(false)
+      closePalette()
       row.act()
     },
-    [rows, trimmed],
+    [rows, trimmed, closePalette],
   )
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -200,7 +207,7 @@ export function CommandPalette() {
         choose(Math.min(cursor, rows.length - 1))
       } else if (trimmed) {
         writeRecent(trimmed)
-        setOpen(false)
+        closePalette()
         navigate(`${ROUTES.SEARCH}?q=${encodeURIComponent(trimmed)}`)
       }
     }
@@ -213,7 +220,7 @@ export function CommandPalette() {
   return (
     <div
       className="fixed inset-0 z-[120] flex items-start justify-center bg-ink-900/40 px-4 pt-[12vh]"
-      onClick={() => setOpen(false)}
+      onClick={closePalette}
       role="presentation"
     >
       <div
@@ -251,7 +258,7 @@ export function CommandPalette() {
         </div>
 
         {/* 搜索挂了要单独吭声：本地页面还在，光靠空态会把「接口挂了」讲成「没搜到」 */}
-        {searchFailed && trimmed.length >= 2 && (
+        {visibleSearchFailed && (
           <p role="status" className="border-b border-rim bg-amber-50/60 px-3 py-1.5 text-[11.5px] text-amber-800">
             全文搜索没连上，下面只有页面跳转结果。稍后再试。
           </p>
@@ -260,9 +267,9 @@ export function CommandPalette() {
         <div className="max-h-[58vh] overflow-y-auto">
           {rows.length === 0 ? (
             <div className="px-4 py-6 text-center text-[13px] text-text-muted">
-              {searching ? (
+              {visibleSearching ? (
                 '搜索中…'
-              ) : searchFailed ? (
+              ) : visibleSearchFailed ? (
                 <>
                   搜索没连上。下面这些**页面**还是能跳的：
                   <span className="mt-1 block text-[12px] text-text-faint">换个词，或者直接去搜索页</span>
@@ -301,7 +308,7 @@ export function CommandPalette() {
           <span className="flex items-center gap-2">
             <span>↑↓ 选</span>
             <span>回车 去</span>
-            {searching && <span className="text-ochre">搜索中…</span>}
+            {visibleSearching && <span className="text-ochre">搜索中…</span>}
           </span>
           {trimmed.length < 2 && recent.length > 0 && (
             <span className="flex items-center gap-1.5">
