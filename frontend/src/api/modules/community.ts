@@ -104,11 +104,15 @@ export const createComment = (postId: string, body: unknown) => post<unknown>(ep
 // ── 互动 ──
 export const likePost = (postId: string) => post<unknown>(ep.community.meLikePost(postId))
 export const unlikePost = (postId: string) => del<unknown>(ep.community.meLikePost(postId))
+export const likeComment = (commentId: string) => post<unknown>(ep.community.meLikeComment(commentId))
+export const unlikeComment = (commentId: string) => del<unknown>(ep.community.meLikeComment(commentId))
 export const favoritePost = (postId: string) => post<unknown>(ep.community.meFavoritePost(postId))
 export const unfavoritePost = (postId: string) => del<unknown>(ep.community.meFavoritePost(postId))
 
 // ── 举报 ──
 export const reportPost = (postId: string, body: unknown) => post<unknown>(ep.community.meReportPost(postId), body)
+export const reportComment = (commentId: string, body: unknown) =>
+  post<unknown>(ep.community.meReportComment(commentId), body)
 export const getMyReports = (params?: Record<string, string | number | undefined>) =>
   get<PageResult<MyContentReport>>(ep.community.meReports(), { params })
 

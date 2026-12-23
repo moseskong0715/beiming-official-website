@@ -51,9 +51,12 @@ import {
   getPoll,
   getPost,
   favoritePost,
+  likeComment,
   likePost,
+  reportComment,
   reportPost,
   unfavoritePost,
+  unlikeComment,
   unlikePost,
   votePoll,
 } from '../../api/modules/community'
@@ -89,6 +92,8 @@ function newIdempotencyKey(): string {
 interface Floor {
   key: string
   floorNo: number
+  commentId?: string
+  likeCount: number
   author?: CommunityAuthor
   name: string
   createdAt?: string
@@ -98,6 +103,10 @@ interface Floor {
   /** 待人工确认的评论：已发出，只有本人可见 */
   pending?: boolean
 }
+
+type ReportTarget =
+  | { type: 'POST' }
+  | { type: 'COMMENT'; commentId: string; floorNo: number }
 
 function AuthorCard({ author, name }: { author?: CommunityAuthor; name: string }) {
   const publicId = authorPublicId(author)
@@ -125,11 +134,25 @@ function AuthorCard({ author, name }: { author?: CommunityAuthor; name: string }
 function FloorBlock({
   floor,
   canQuote,
+  canInteract,
+  liked,
+  likeCount,
+  likeBusy,
+  likeError,
   onQuote,
+  onToggleLike,
+  onReport,
 }: {
   floor: Floor
   canQuote: boolean
+  canInteract: boolean
+  liked: boolean
+  likeCount: number
+  likeBusy: boolean
+  likeError?: string
   onQuote: (floor: Floor) => void
+  onToggleLike: (floor: Floor) => void
+  onReport: (floor: Floor) => void
 }) {
   return (
     <article
@@ -158,6 +181,38 @@ function FloorBlock({
         </div>
         <div className="flex items-center gap-3 text-xs text-text-muted">
           <span>{floor.floorNo} 楼</span>
+          {!floor.isHost && !canInteract && (
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <ThumbsUp size={12} />
+              {likeCount}
+            </span>
+          )}
+          {canInteract && (
+            <>
+              <button
+                type="button"
+                disabled={likeBusy}
+                onClick={() => onToggleLike(floor)}
+                aria-label={`点赞第 ${floor.floorNo} 楼`}
+                aria-pressed={liked}
+                className={`inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                  liked ? 'text-indigo' : 'hover:text-indigo'
+                }`}
+              >
+                <ThumbsUp size={12} className={liked ? 'fill-current' : ''} />
+                <span className="tabular-nums">{likeCount}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onReport(floor)}
+                aria-label={`举报第 ${floor.floorNo} 楼`}
+                className="inline-flex items-center gap-1 hover:text-cinnabar transition-colors"
+              >
+                <Flag size={12} />
+                举报
+              </button>
+            </>
+          )}
           {canQuote && (
             <button
               type="button"
@@ -174,12 +229,18 @@ function FloorBlock({
       <div className="text-sm text-text-secondary leading-[1.8] whitespace-pre-wrap break-words">
         <Prose text={floor.body} />
       </div>
+      {likeError && (
+        <span role="alert" className="text-xs text-cinnabar">
+          {likeError}
+        </span>
+      )}
     </article>
   )
 }
 
 function ReportDialog({
   open,
+  title,
   onClose,
   onSubmit,
   submitting,
@@ -187,6 +248,7 @@ function ReportDialog({
   done,
 }: {
   open: boolean
+  title: string
   onClose: () => void
   onSubmit: (reasonType: string, description: string) => void
   submitting: boolean
@@ -204,11 +266,11 @@ function ReportDialog({
       className="scrim z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="举报帖子"
+      aria-label={title}
     >
       <div className="panel-glass w-full max-w-md p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base text-text-primary">举报本帖</h2>
+          <h2 className="font-display text-base text-text-primary">{title}</h2>
           <button type="button" onClick={onClose} aria-label="关闭举报弹窗" className="text-text-muted hover:text-text-primary">
             <X size={16} />
           </button>
@@ -316,7 +378,10 @@ export function PostDetailPage() {
   const [favorited, setFavorited] = useState(false)
   const [favoriteCount, setFavoriteCount] = useState(0)
   const [actionError, setActionError] = useState('')
-  const [reportOpen, setReportOpen] = useState(false)
+  const [commentLikes, setCommentLikes] = useState<Record<string, { liked: boolean; count: number }>>({})
+  const [commentLikeBusyId, setCommentLikeBusyId] = useState<string | null>(null)
+  const [commentLikeErrors, setCommentLikeErrors] = useState<Record<string, string>>({})
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const [reportSubmitting, setReportSubmitting] = useState(false)
   const [reportError, setReportError] = useState('')
   const [reportDone, setReportDone] = useState(false)
@@ -330,7 +395,7 @@ export function PostDetailPage() {
     if (searchParams.get('report') !== '1') return
     setReportError('')
     setReportDone(false)
-    setReportOpen(true)
+    setReportTarget({ type: 'POST' })
     const next = new URLSearchParams(searchParams)
     next.delete('report')
     setSearchParams(next, { replace: true })
@@ -439,6 +504,7 @@ export function PostDetailPage() {
         {
           key: 'host',
           floorNo: 1,
+          likeCount: 0,
           author: post.author,
           name: post.authorName,
           createdAt: post.createdAt,
@@ -448,6 +514,8 @@ export function PostDetailPage() {
         },
         ...comments.map((item, index) => ({
           key: item.commentId,
+          commentId: item.commentId,
+          likeCount: item.likeCount,
           floorNo: index + 2,
           author: item.author,
           name: item.authorName,
@@ -620,8 +688,37 @@ export function PostDetailPage() {
     }
   }
 
+  const handleToggleCommentLike = async (floor: Floor) => {
+    const commentId = floor.commentId
+    if (!commentId || commentLikeBusyId) return
+    const current = commentLikes[commentId] ?? { liked: false, count: floor.likeCount }
+    setCommentLikeBusyId(commentId)
+    setCommentLikeErrors((prev) => {
+      if (!prev[commentId]) return prev
+      const next = { ...prev }
+      delete next[commentId]
+      return next
+    })
+    try {
+      const result = (current.liked ? await unlikeComment(commentId) : await likeComment(commentId)) as {
+        likeCount?: unknown
+      } | null
+      const nextCount = result && typeof result.likeCount === 'number' ? result.likeCount : current.count
+      setCommentLikes((prev) => ({
+        ...prev,
+        [commentId]: { liked: !current.liked, count: nextCount },
+      }))
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '操作失败，请稍后重试。'
+      setCommentLikeErrors((prev) => ({ ...prev, [commentId]: message }))
+    } finally {
+      setCommentLikeBusyId(null)
+    }
+  }
+
   const handleReport = async (reasonType: string, description: string) => {
-    if (!postId) return
+    if (!reportTarget) return
+    if (reportTarget.type === 'POST' && !postId) return
     if (description.trim().length < 5) {
       setReportError('请填写不少于 5 个字的举报说明。')
       return
@@ -629,11 +726,16 @@ export function PostDetailPage() {
     setReportError('')
     setReportSubmitting(true)
     try {
-      await reportPost(postId, {
+      const payload = {
         reasonType,
         description: description.trim(),
         idempotencyKey: newIdempotencyKey(),
-      })
+      }
+      if (reportTarget.type === 'POST') {
+        await reportPost(postId!, payload)
+      } else {
+        await reportComment(reportTarget.commentId, payload)
+      }
       setReportDone(true)
     } catch (e) {
       const message =
@@ -651,7 +753,14 @@ export function PostDetailPage() {
   const openReport = () => {
     setReportError('')
     setReportDone(false)
-    setReportOpen(true)
+    setReportTarget({ type: 'POST' })
+  }
+
+  const openCommentReport = (floor: Floor) => {
+    if (!floor.commentId) return
+    setReportError('')
+    setReportDone(false)
+    setReportTarget({ type: 'COMMENT', commentId: floor.commentId, floorNo: floor.floorNo })
   }
 
   return (
@@ -925,14 +1034,26 @@ export function PostDetailPage() {
           <InkStroke />
 
           <div className="flex flex-col gap-4">
-            {floors.map((floor) => (
-              <FloorBlock
-                key={floor.key}
-                floor={floor}
-                canQuote={isAuthenticated}
-                onQuote={handleQuote}
-              />
-            ))}
+            {floors.map((floor) => {
+              const cid = floor.commentId
+              const state = cid ? commentLikes[cid] : undefined
+              const canInteract = isAuthenticated && !floor.isHost && !floor.pending && Boolean(cid)
+              return (
+                <FloorBlock
+                  key={floor.key}
+                  floor={floor}
+                  canQuote={isAuthenticated}
+                  canInteract={canInteract}
+                  liked={state?.liked ?? false}
+                  likeCount={state?.count ?? floor.likeCount}
+                  likeBusy={Boolean(cid && commentLikeBusyId === cid)}
+                  likeError={cid ? commentLikeErrors[cid] : undefined}
+                  onQuote={handleQuote}
+                  onToggleLike={(target) => void handleToggleCommentLike(target)}
+                  onReport={openCommentReport}
+                />
+              )
+            })}
           </div>
 
           {commentsLoading && <LoadingState text="正在加载评论" />}
@@ -992,10 +1113,15 @@ export function PostDetailPage() {
       )}
 
 
-      {reportOpen && (
+      {reportTarget && (
         <ReportDialog
-          open={reportOpen}
-          onClose={() => setReportOpen(false)}
+          open={Boolean(reportTarget)}
+          title={
+            reportTarget.type === 'POST'
+              ? '举报本帖'
+              : `举报第 ${reportTarget.floorNo} 楼`
+          }
+          onClose={() => setReportTarget(null)}
           onSubmit={handleReport}
           submitting={reportSubmitting}
           error={reportError}
