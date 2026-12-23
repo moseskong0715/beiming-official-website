@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 农历/节气/节日文本 —— 日历格子右上角那行小字。
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 通知差集与队列的判据（2026-12-06）。
  *

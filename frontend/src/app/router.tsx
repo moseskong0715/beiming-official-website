@@ -87,22 +87,22 @@ import { CommunityModerationPage } from '../pages/community/CommunityModerationP
 
 // 后台
 
-// 运维
+// 运维（14 页走懒加载，与后台同款策略，压低首屏主包体积）
 import { MessagesPage } from '../pages/account/MessagesPage'
-import { OpsOverviewPage } from '../pages/ops/OpsOverviewPage'
-import { OpsNodesPage } from '../pages/ops/OpsNodesPage'
-import { OpsAssetsPage } from '../pages/ops/OpsAssetsPage'
-import { OpsNodeDetailPage } from '../pages/ops/OpsNodeDetailPage'
-import { OpsTasksPage } from '../pages/ops/OpsTasksPage'
-import { OpsTaskNewPage } from '../pages/ops/OpsTaskNewPage'
-import { OpsApprovalsPage } from '../pages/ops/OpsApprovalsPage'
-import { OpsAuditLogsPage } from '../pages/ops/OpsAuditLogsPage'
-import { OpsSummaryPage } from '../pages/ops/OpsSummaryPage'
-import { OpsGatewayPage } from '../pages/ops/OpsGatewayPage'
-import { OpsFilesPage } from '../pages/ops/OpsFilesPage'
-import { OpsLogsPage } from '../pages/ops/OpsLogsPage'
-import { ExtensionsPage } from '../pages/ops/extensions/ExtensionsPage'
-import { ExtensionDetailPage } from '../pages/ops/extensions/ExtensionDetailPage'
+const OpsOverviewPage = lazy(() => import('../pages/ops/OpsOverviewPage').then((m) => ({ default: m.OpsOverviewPage })))
+const OpsNodesPage = lazy(() => import('../pages/ops/OpsNodesPage').then((m) => ({ default: m.OpsNodesPage })))
+const OpsAssetsPage = lazy(() => import('../pages/ops/OpsAssetsPage').then((m) => ({ default: m.OpsAssetsPage })))
+const OpsNodeDetailPage = lazy(() => import('../pages/ops/OpsNodeDetailPage').then((m) => ({ default: m.OpsNodeDetailPage })))
+const OpsTasksPage = lazy(() => import('../pages/ops/OpsTasksPage').then((m) => ({ default: m.OpsTasksPage })))
+const OpsTaskNewPage = lazy(() => import('../pages/ops/OpsTaskNewPage').then((m) => ({ default: m.OpsTaskNewPage })))
+const OpsApprovalsPage = lazy(() => import('../pages/ops/OpsApprovalsPage').then((m) => ({ default: m.OpsApprovalsPage })))
+const OpsAuditLogsPage = lazy(() => import('../pages/ops/OpsAuditLogsPage').then((m) => ({ default: m.OpsAuditLogsPage })))
+const OpsSummaryPage = lazy(() => import('../pages/ops/OpsSummaryPage').then((m) => ({ default: m.OpsSummaryPage })))
+const OpsGatewayPage = lazy(() => import('../pages/ops/OpsGatewayPage').then((m) => ({ default: m.OpsGatewayPage })))
+const OpsFilesPage = lazy(() => import('../pages/ops/OpsFilesPage').then((m) => ({ default: m.OpsFilesPage })))
+const OpsLogsPage = lazy(() => import('../pages/ops/OpsLogsPage').then((m) => ({ default: m.OpsLogsPage })))
+const ExtensionsPage = lazy(() => import('../pages/ops/extensions/ExtensionsPage').then((m) => ({ default: m.ExtensionsPage })))
+const ExtensionDetailPage = lazy(() => import('../pages/ops/extensions/ExtensionDetailPage').then((m) => ({ default: m.ExtensionDetailPage })))
 
 /**
  * 跨路由记住「上一次路径」，据此算出本次换场方向。
@@ -350,20 +350,20 @@ export function AppRouter() {
       {adminShell(ROUTES.ADMIN_COMMENTS, <ProtectedRoute requiredRole="HELPER"><AdminCommentsPage /></ProtectedRoute>, direction)}
 
       {/* 运维 */}
-      {shell(ROUTES.OPS, <ProtectedRoute requiredRole="HELPER"><OpsOverviewPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_NODES, <ProtectedRoute requiredRole="HELPER"><OpsNodesPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_ASSETS, <ProtectedRoute requiredRole="HELPER"><OpsAssetsPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_NODE_DETAIL, <ProtectedRoute requiredRole="HELPER"><OpsNodeDetailPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_TASKS, <ProtectedRoute requiredRole="HELPER"><OpsTasksPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_TASK_NEW, <ProtectedRoute requiredRole="HELPER"><OpsTaskNewPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_APPROVALS, <ProtectedRoute requiredRole="HELPER"><OpsApprovalsPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_AUDIT_LOGS, <ProtectedRoute requiredRole="HELPER"><OpsAuditLogsPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_SUMMARY, <ProtectedRoute requiredRole="HELPER"><OpsSummaryPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_GATEWAY, <ProtectedRoute requiredRole="HELPER"><OpsGatewayPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_FILES, <ProtectedRoute requiredRole="HELPER"><OpsFilesPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_LOGS, <ProtectedRoute requiredRole="HELPER"><OpsLogsPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_EXTENSIONS, <ProtectedRoute requiredRole="HELPER"><ExtensionsPage /></ProtectedRoute>, direction)}
-      {shell(ROUTES.OPS_EXTENSION_DETAIL, <ProtectedRoute requiredRole="HELPER"><ExtensionDetailPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS, <ProtectedRoute requiredRole="HELPER"><OpsOverviewPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_NODES, <ProtectedRoute requiredRole="HELPER"><OpsNodesPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_ASSETS, <ProtectedRoute requiredRole="HELPER"><OpsAssetsPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_NODE_DETAIL, <ProtectedRoute requiredRole="HELPER"><OpsNodeDetailPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_TASKS, <ProtectedRoute requiredRole="HELPER"><OpsTasksPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_TASK_NEW, <ProtectedRoute requiredRole="HELPER"><OpsTaskNewPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_APPROVALS, <ProtectedRoute requiredRole="HELPER"><OpsApprovalsPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_AUDIT_LOGS, <ProtectedRoute requiredRole="HELPER"><OpsAuditLogsPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_SUMMARY, <ProtectedRoute requiredRole="HELPER"><OpsSummaryPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_GATEWAY, <ProtectedRoute requiredRole="HELPER"><OpsGatewayPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_FILES, <ProtectedRoute requiredRole="HELPER"><OpsFilesPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_LOGS, <ProtectedRoute requiredRole="HELPER"><OpsLogsPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_EXTENSIONS, <ProtectedRoute requiredRole="HELPER"><ExtensionsPage /></ProtectedRoute>, direction)}
+      {adminShell(ROUTES.OPS_EXTENSION_DETAIL, <ProtectedRoute requiredRole="HELPER"><ExtensionDetailPage /></ProtectedRoute>, direction)}
 
       {/* 兜底：任何没匹配上的地址都落在这里。
           以前没有这条，地址打错时 <Routes> 渲染 null —— 整页空白连顶栏都没有，

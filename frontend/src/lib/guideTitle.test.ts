@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 标题里的 emoji 换图标：认得的换掉、认不得的保留、标题文字不许被吃掉。
  */

@@ -64,6 +64,15 @@ function ParallaxSection({
       }}
     >
       <div className="absolute inset-0 bg-ink-900/50" />
+      {/* 统一色温水墨微罩：柔化不同场景截图（青绿/灰棕）之间的色调反差，不压暗正文 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: 'rgba(24, 30, 36, 0.14)',
+          mixBlendMode: 'soft-light',
+        }}
+      />
       <div className="relative z-10 max-w-6xl mx-auto px-6 w-full py-24">
         {children}
       </div>
@@ -123,8 +132,17 @@ function HeroSection() {
       <div className="absolute inset-0 bg-gradient-to-b from-ink-900/70 via-ink-900/40 to-ink-900/70" />
       {/* 中央再压一层：背景是灰瓦和深色木结构，金色副标题直接压上去会糊成一片（实测截图对比度不足）。 */}
       <div
-        className="absolute inset-0"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
         style={{ background: 'radial-gradient(ellipse 62% 52% at 50% 42%, rgba(8, 12, 18, .66), rgba(8, 12, 18, .30) 46%, transparent 76%)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: 'rgba(24, 30, 36, 0.14)',
+          mixBlendMode: 'soft-light',
+        }}
       />
       <div className="relative z-10 text-center w-full px-6 py-24">
         {/* 标题底（2026-12-08 初版）曾被做成一块半透明矩形墨牌；同日花蝉看到截图后指出
