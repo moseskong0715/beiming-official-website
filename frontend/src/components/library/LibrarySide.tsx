@@ -109,6 +109,10 @@ export function LibrarySide({ collapsed, onToggle, mobileOpen, onNavigate }: Lib
       data-library-side
       data-collapsed={collapsed ? 'true' : 'false'}
       aria-label="资源库侧栏"
+      // 窄屏是浮层抽屉（盖在正文上），给 dialog 语义；桌面是常驻列，不是对话框。
+      // mobileOpen 只在窄屏会被置真，所以用它当开关就够了，不用再查断点。
+      role={mobileOpen ? 'dialog' : undefined}
+      aria-modal={mobileOpen ? true : undefined}
       className={cn(
         'library-side flex shrink-0 flex-col overflow-hidden border-r border-rim',
         // 桌面：宽度过渡（232 ↔ 78），不用 transform——transform 不改布局盒，主区不让位。

@@ -29,7 +29,7 @@
  * 底部状态栏（「共 N 项 / 空白处拖动可框选」）已整块删除，列表为空也不显示底条。
  */
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { LibrarySide } from './LibrarySide'
@@ -83,6 +83,20 @@ export function LibraryShell({ trail, actions, bar, children }: LibraryShellProp
     setRailOpen(false)
     writeFlag(RAIL_KEY, false)
   }
+
+  /*
+   * 窄屏左抽屉开着时按 Esc 关掉。挂在 window 上而不是 aside 上：
+   * 抽屉里的焦点可能在任何一颗链接/按钮上，也可能刚被点过、焦点掉回 body。
+   * 桌面不挂（mobileOpen 只会在窄屏为真），所以不会和桌面折叠态打架。
+   */
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
 
   return (
     <div data-library-shell className="relative flex min-h-0 w-full flex-1">

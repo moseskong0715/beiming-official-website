@@ -59,6 +59,12 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [keyword, setKeyword] = useState('')
   const searchRef = useRef<HTMLInputElement | null>(null)
+  /*
+   * onClose 是父组件每次渲染新建的箭头函数；直接放进 useEffect 依赖会让
+   * 监听器每次渲染都卸了重挂。用 ref 拿最新值，effect 只依赖 `open`。
+   */
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   /*
    * 头像 / 昵称走 /profile/me，不读 /auth/me：/auth/me 不带 avatarUrl。
@@ -100,6 +106,20 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
   const name = user?.displayName || user?.username || '未登录'
   const letter = name.slice(0, 1).toUpperCase()
 
+  /*
+   * 抽屉展开时按 Esc 收起。挂在 window 上：焦点在抽屉里任何一处都该能退出来。
+   * 注意搜索框自己也有 Escape（清空 + 关闭）—— 那条在前，会先处理掉，
+   * 所以这里只兜「焦点不在搜索框」的情况；两条都调到 onClose 是幂等的。
+   */
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
     <>
       {/* 窄屏浮层遮罩：展开时点空白收起。桌面 hidden —— 抽屉那里是常驻列，
@@ -116,6 +136,9 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
       data-library-rail
       data-open={open ? 'true' : 'false'}
       aria-label="资源库侧边抽屉"
+      // 窄屏展开时是盖在正文上的浮层 -> dialog 语义；桌面是常驻列。
+      role={open ? 'dialog' : undefined}
+      aria-modal={open ? true : undefined}
       className={cn(
         'library-rail flex shrink-0 flex-col overflow-hidden border-l border-rim',
         'transition-[width,padding] duration-300 ease-[cubic-bezier(.32,.72,.28,1)]',

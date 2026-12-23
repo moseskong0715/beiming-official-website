@@ -37,3 +37,25 @@ if (typeof globalThis.localStorage === 'undefined') {
     writable: true,
   })
 }
+
+/**
+ * jsdom 不实现 window.matchMedia，而 LibraryShell.toggleSide 用
+ * `matchMedia('(max-width: 1023px)')` 判断窄屏分流（12-23 加的）。
+ * 默认一律不匹配（= 桌面宽屏）；要测窄屏的用例自己覆盖 window.matchMedia。
+ */
+if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+    configurable: true,
+    writable: true,
+  })
+}
