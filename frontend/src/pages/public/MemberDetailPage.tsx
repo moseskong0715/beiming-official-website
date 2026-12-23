@@ -17,9 +17,16 @@ import { ErrorState } from '../../components/feedback/ErrorState'
 import { TimeDisplay } from '../../components/data-display/TimeDisplay'
 import { useRequest } from '../../hooks/useRequest'
 import { getMemberDetail } from '../../api/modules/public'
+import {
+  followMember,
+  getFollowSummary,
+  unfollowMember,
+  type FollowMemberSummary,
+} from '../../api/modules/follows'
 import { MemberProfileEditor } from '../../components/profile/MemberProfileEditor'
 import { useAuthStore } from '../../store/authStore'
 import { describeApiError } from '../../api/errorMessages'
+import { ApiError } from '../../types/api'
 import { ROUTES } from '../../constants/routes'
 
 /** 后端 `groupSummary` 的形状 */
@@ -139,8 +146,71 @@ export function MemberDetailPage() {
   }, [memberId, run])
 
   const role = useAuthStore((s) => s.user?.role)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const canManage = role === 'ADMIN' || role === 'OWNER'
   const [editing, setEditing] = useState(false)
+
+  // 关注摘要独立请求：失败时只做局部降级，不影响公开档案本身展示。
+  // 用 key 绑定 (memberId, isAuthenticated)，切人或登录态变化时自动视为旧数据，
+  // 避免在 effect 内同步 setState 触发级联渲染。
+  const followKey = `${memberId ?? ''}:${isAuthenticated}`
+  const [followState, setFollowState] = useState<{
+    key: string
+    summary: FollowMemberSummary | null
+    error: string
+  }>({ key: followKey, summary: null, error: '' })
+  const [followBusy, setFollowBusy] = useState(false)
+
+  const followSummary = followState.key === followKey ? followState.summary : null
+  const followError = followState.key === followKey ? followState.error : ''
+
+  useEffect(() => {
+    if (!memberId) return
+    let active = true
+    getFollowSummary(memberId)
+      .then((res) => {
+        if (active) setFollowState({ key: followKey, summary: res, error: '' })
+      })
+      .catch(() => {
+        if (active) setFollowState({ key: followKey, summary: null, error: '' })
+      })
+    return () => {
+      active = false
+    }
+  }, [memberId, followKey])
+
+  const handleToggleFollow = async () => {
+    if (!memberId || !followSummary || followBusy) return
+    setFollowBusy(true)
+    setFollowState((prev) => ({ ...prev, key: followKey, error: '' }))
+    try {
+      const result = followSummary.following
+        ? await unfollowMember(memberId)
+        : await followMember(memberId)
+      setFollowState((prev) =>
+        prev.key === followKey && prev.summary
+          ? {
+              key: followKey,
+              summary: {
+                ...prev.summary,
+                following: result.following,
+                followersCount: result.followersCount,
+              },
+              error: '',
+            }
+          : prev,
+      )
+    } catch (e) {
+      const message = e instanceof ApiError ? describeApiError(e.code, e.message) : '操作失败，请稍后重试'
+      setFollowState((prev) => ({
+        key: followKey,
+        summary: prev.key === followKey ? prev.summary : followSummary,
+        error: message,
+      }))
+    } finally {
+      setFollowBusy(false)
+    }
+  }
 
   const member = data ?? null
   const milestones = member?.milestones ?? []
@@ -192,6 +262,20 @@ export function MemberDetailPage() {
                   )}
                 </div>
               </div>
+              {isAuthenticated && followSummary && (
+                <button
+                  type="button"
+                  disabled={followBusy}
+                  onClick={() => void handleToggleFollow()}
+                  className={
+                    followSummary.following
+                      ? 'shrink-0 text-[11px] px-2.5 py-1 border border-ochre text-ochre hover:bg-ochre/10 transition-colors disabled:opacity-50'
+                      : 'shrink-0 text-[11px] px-2.5 py-1 border border-rim text-text-secondary hover:border-ochre hover:text-ochre transition-colors disabled:opacity-50'
+                  }
+                >
+                  {followBusy ? '处理中…' : followSummary.following ? '已关注' : '关注'}
+                </button>
+              )}
               {member.canMessage === true && (
                 <button
                   type="button"
@@ -211,6 +295,12 @@ export function MemberDetailPage() {
                 </button>
               )}
             </header>
+
+            {followError && (
+              <p role="alert" className="mt-2 text-xs text-cinnabar">
+                {followError}
+              </p>
+            )}
 
             <div className="grid gap-6 md:grid-cols-[1fr_16rem] mt-5">
               <div className="min-w-0">
@@ -320,6 +410,16 @@ export function MemberDetailPage() {
                   </FactRow>
                   <FactRow label="作品数">{member.featuredWorkCount ?? works.length}</FactRow>
                   <FactRow label="里程碑">{member.milestoneCount ?? milestones.length}</FactRow>
+                  {followSummary && (
+                    <>
+                      <FactRow label="关注">
+                        <span className="tabular-nums">{followSummary.followingCount}</span>
+                      </FactRow>
+                      <FactRow label="粉丝">
+                        <span className="tabular-nums">{followSummary.followersCount}</span>
+                      </FactRow>
+                    </>
+                  )}
                   {member.activitySummary && (
                     <FactRow label="活动">
                       {member.activitySummary.eventsJoined ?? 0} 次

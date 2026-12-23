@@ -80,4 +80,11 @@ describe('describeApiError', () => {
     // 指南侧文案不变
     expect(describeApiError(43911, 'slug conflict')).toContain('slug')
   })
+
+  it('关注关系相关错误码与 40001 文案有明确中文说明', () => {
+    expect(describeApiError(49970, 'member not found')).toContain('不存在')
+    expect(describeApiError(49972, 'idempotency conflict')).toContain('重复')
+    expect(describeApiError(40001, 'cannot follow yourself')).toBe('不能关注自己')
+    expect(describeApiError(40001, 'member profile required')).toContain('成员档案')
+  })
 })

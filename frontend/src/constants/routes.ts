@@ -45,6 +45,7 @@ export const ROUTES = {
   MY_EXAMS: '/me/exams',
   MY_WHITELIST: '/me/whitelist',
   MY_INVITATIONS: '/me/invitations',
+  MY_FOLLOWS: '/me/follows',
   MESSAGES: '/me/messages',
   MY_ATTENDANCE: '/me/attendance',
 

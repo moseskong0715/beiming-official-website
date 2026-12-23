@@ -70,6 +70,7 @@ import { MyContentPage } from '../pages/account/MyContentPage'
 import { MyTicketsPage } from '../pages/account/MyTicketsPage'
 import { WhitelistPage } from '../pages/account/WhitelistPage'
 import { InvitationsPage } from '../pages/account/InvitationsPage'
+import { FollowsPage } from '../pages/account/FollowsPage'
 import { AttendancePage } from '../pages/account/AttendancePage'
 
 // 社区
@@ -319,6 +320,7 @@ export function AppRouter() {
       {bare(ROUTES.EXAM_TAKE, <ProtectedRoute><ExamTakePage /></ProtectedRoute>)}
       {shellAccount(ROUTES.MY_WHITELIST, <ProtectedRoute><WhitelistPage /></ProtectedRoute>, direction)}
       {shellAccount(ROUTES.MY_INVITATIONS, <ProtectedRoute requiredRole="ADMIN"><InvitationsPage /></ProtectedRoute>, direction)}
+      {shellAccount(ROUTES.MY_FOLLOWS, <ProtectedRoute><FollowsPage /></ProtectedRoute>, direction)}
       {shellAccount(ROUTES.MY_ATTENDANCE, <ProtectedRoute><AttendancePage /></ProtectedRoute>, direction)}
 
       {/* 后台 */}

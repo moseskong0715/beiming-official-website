@@ -104,6 +104,10 @@ const MESSAGES: Record<number, string> = {
   // 43916 指南撤回超窗也用同一个码（后端 restore window expired），按 message 分流。
   43917: '这份卷子不是「未通过」状态，不需要放行重考。',
   43927: '考试时间已经到点了，答卷不能再交。找管理员重新发一张卷子吧。',
+
+  // ── 关注关系（follows）──
+  49970: '这个成员不存在，或还没有建立成员档案',
+  49972: '重复操作冲突，请刷新后重试',
 }
 
 /**
@@ -122,6 +126,17 @@ const CODE_MESSAGE_OVERRIDES: Array<{ code: number; match: RegExp; text: string 
     code: 43911,
     match: /member profile exists/i,
     text: '你已经是成员了，不用再考一次。去「我的档案」看看吧。',
+  },
+  // 关注关系：40001 按具体业务原因分流，避免用户不知道为什么不能关注。
+  {
+    code: 40001,
+    match: /cannot follow yourself/i,
+    text: '不能关注自己',
+  },
+  {
+    code: 40001,
+    match: /member profile required/i,
+    text: '需要先建立成员档案，才能关注其他成员',
   },
 ]
 

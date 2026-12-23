@@ -34,10 +34,41 @@ const detail = {
   contributionSummary: { works: 1, milestones: 1, memberSinceDays: 40 },
 }
 
-const getMemberDetail = vi.fn(async (_id: string) => detail as unknown)
+const getMemberDetail = vi.fn<(id: string) => Promise<unknown>>(async () => detail)
+const getFollowSummary = vi.fn<(id: string) => Promise<{
+  memberId: string
+  displayName: string | null
+  followersCount: number
+  followingCount: number
+  following: boolean
+}>>(async () => ({
+  memberId: 'member-1',
+  displayName: '落影',
+  followersCount: 5,
+  followingCount: 2,
+  following: false,
+}))
+const followMember = vi.fn(async (id: string) => ({
+  memberId: id,
+  following: true,
+  followersCount: 6,
+  followedAt: '2026-12-23T12:00:00Z',
+}))
+const unfollowMember = vi.fn(async (id: string) => ({
+  memberId: id,
+  following: false,
+  followersCount: 5,
+  followedAt: null,
+}))
 
 vi.mock('../../api/modules/public', () => ({
   getMemberDetail: (id: string) => getMemberDetail(id),
+}))
+
+vi.mock('../../api/modules/follows', () => ({
+  getFollowSummary: (id: string) => getFollowSummary(id),
+  followMember: (id: string) => followMember(id),
+  unfollowMember: (id: string) => unfollowMember(id),
 }))
 
 import { MemberDetailPage } from './MemberDetailPage'
@@ -189,5 +220,77 @@ describe('成员详情页 · 发私信按钮只认 canMessage', () => {
     renderPage()
     await screen.findByText('落影')
     expect(screen.queryByRole('button', { name: '发私信' })).toBeNull()
+  })
+})
+
+describe('成员详情页 · 关注关系', () => {
+  beforeEach(() => {
+    getMemberDetail.mockClear()
+    getMemberDetail.mockImplementation(async () => detail)
+    getFollowSummary.mockClear()
+    getFollowSummary.mockImplementation(async () => ({
+      memberId: 'member-1',
+      displayName: '落影',
+      followersCount: 5,
+      followingCount: 2,
+      following: false,
+    }))
+    followMember.mockClear()
+    unfollowMember.mockClear()
+    useAuthStore.setState({ token: null, user: null, isAuthenticated: false })
+  })
+
+  it('未登录时展示关注/粉丝计数，但不显示关注按钮', async () => {
+    renderPage()
+    await screen.findByText('落影')
+    expect(await screen.findByText('粉丝')).toBeInTheDocument()
+    expect(screen.getByText('5')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '关注' })).toBeNull()
+  })
+
+  it('已登录时点击关注和取消关注会调用对应接口并更新粉丝数', async () => {
+    useAuthStore.setState({
+      token: 't',
+      isAuthenticated: true,
+      user: { userId: 'u-9', username: 'me', displayName: '本人', role: 'USER', permissions: [] } as never,
+    })
+    renderPage()
+    const followBtn = await screen.findByRole('button', { name: '关注' })
+    fireEvent.click(followBtn)
+    await waitFor(() => expect(followMember).toHaveBeenCalledWith('member-1'))
+    expect(await screen.findByRole('button', { name: '已关注' })).toBeInTheDocument()
+    expect(screen.getByText('6')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '已关注' }))
+    await waitFor(() => expect(unfollowMember).toHaveBeenCalledWith('member-1'))
+    expect(await screen.findByRole('button', { name: '关注' })).toBeInTheDocument()
+    expect(screen.getByText('5')).toBeInTheDocument()
+  })
+
+  it('关注接口报错时在页面显示中文原因', async () => {
+    const { ApiError } = await import('../../types/api')
+    followMember.mockRejectedValueOnce(new ApiError(40001, 'cannot follow yourself'))
+    useAuthStore.setState({
+      token: 't',
+      isAuthenticated: true,
+      user: { userId: 'u-9', username: 'me', displayName: '本人', role: 'USER', permissions: [] } as never,
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '关注' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('不能关注自己')
+  })
+
+  it('关注摘要失败时局部降级，不影响成员公开档案展示', async () => {
+    getFollowSummary.mockRejectedValueOnce(new Error('network down'))
+    useAuthStore.setState({
+      token: 't',
+      isAuthenticated: true,
+      user: { userId: 'u-9', username: 'me', displayName: '本人', role: 'USER', permissions: [] } as never,
+    })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: '落影' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '关注' })).toBeNull()
+    expect(screen.queryByText('粉丝')).toBeNull()
   })
 })

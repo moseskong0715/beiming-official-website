@@ -23,6 +23,7 @@ const TITLES: Array<[string, string]> = [
   ['/admin/users', '用户管理'],
   ['/admin', '后台'],
   ['/me/invitations', '我的邀请码'],
+  ['/me/follows', '关注与粉丝'],
   ['/me/whitelist', '我的白名单'],
   ['/me/exams', '我的考试'],
   ['/me/attendance', '出勤'],
