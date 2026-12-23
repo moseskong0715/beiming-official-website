@@ -5,8 +5,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ApiError } from '../../types/api'
+import type { ResourceDetailView } from '../../types/view-models'
 
-const detail = {
+const detail: ResourceDetailView = {
   resourceId: 'res-1',
   title: '生存客户端整合',
   slug: 'client-pack',
@@ -50,6 +51,13 @@ vi.mock('../../api/modules/public', () => ({
   downloadResource: (...args: unknown[]) => downloadResource(...(args as [])),
 }))
 
+const favoriteResource = vi.fn(async () => ({ resourceId: 'res-1', favorited: true, favoritedAt: '2026-12-23T00:00:00Z' }))
+const unfavoriteResource = vi.fn(async () => ({ resourceId: 'res-1', favorited: false }))
+vi.mock('../../api/modules/resourceMarks', () => ({
+  favoriteResource: () => favoriteResource(),
+  unfavoriteResource: () => unfavoriteResource(),
+}))
+
 import { ResourceDetailPage } from './ResourceDetailPage'
 
 function renderPage() {
@@ -69,6 +77,10 @@ describe('资源详情', () => {
     authenticated = true
     getResourceDetail.mockClear()
     downloadResource.mockClear()
+    favoriteResource.mockReset()
+    unfavoriteResource.mockReset()
+    favoriteResource.mockResolvedValue({ resourceId: 'res-1', favorited: true, favoritedAt: '2026-12-23T00:00:00Z' })
+    unfavoriteResource.mockResolvedValue({ resourceId: 'res-1', favorited: false })
     getResourceDetail.mockResolvedValue(detail)
     downloadResource.mockResolvedValue({
       ticketId: 't-1',
@@ -135,5 +147,54 @@ describe('资源详情', () => {
     await waitFor(() => expect(screen.queryByText(/已生成下载链接/)).toBeNull())
     expect(await screen.findByText(/错误码 46630/)).toBeTruthy()
     expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  /*
+   * 收藏按钮 —— 判据是「按钮不骗人」：
+   * 初始态只能读后端回的 favoritedByMe，不能靠收藏总数反推；
+   * 点完刷新仍是已收藏；失败不翻状态。
+   */
+  it('初始态按后端 favoritedByMe 初始化，不靠计数反推', async () => {
+    getResourceDetail.mockResolvedValue({ ...detail, favoritedByMe: true })
+    renderPage()
+    const button = await screen.findByRole('button', { name: /已收藏/ })
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('未收藏时点一下调收藏接口并翻成已收藏', async () => {
+    getResourceDetail.mockResolvedValue({ ...detail, favoritedByMe: false })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '收藏' }))
+    await waitFor(() => expect(favoriteResource).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole('button', { name: /已收藏/ })).toBeTruthy()
+    expect(unfavoriteResource).not.toHaveBeenCalled()
+  })
+
+  it('已收藏时点一下取消收藏', async () => {
+    getResourceDetail.mockResolvedValue({ ...detail, favoritedByMe: true })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /已收藏/ }))
+    await waitFor(() => expect(unfavoriteResource).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole('button', { name: '收藏' })).toBeTruthy()
+  })
+
+  it('收藏失败不翻按钮态（翻了就是骗用户说成功了）', async () => {
+    getResourceDetail.mockResolvedValue({ ...detail, favoritedByMe: false })
+    favoriteResource.mockRejectedValueOnce(new ApiError(43600, 'resource not found'))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '收藏' }))
+    await waitFor(() => expect(favoriteResource).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: /已收藏/ })).toBeNull()
+    expect(await screen.findByText(/错误码 43600/)).toBeTruthy()
+  })
+
+  it('游客没有 favoritedByMe 时不显示「已收藏」，点了走登录', async () => {
+    authenticated = false
+    getResourceDetail.mockResolvedValue(detail)
+    renderPage()
+    const button = await screen.findByRole('button', { name: '收藏' })
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(button)
+    expect(favoriteResource).not.toHaveBeenCalled()
   })
 })

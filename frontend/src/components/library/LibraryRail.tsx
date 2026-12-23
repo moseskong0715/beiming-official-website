@@ -30,6 +30,7 @@ import {
 import { ROUTES } from '../../constants/routes'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { getMyProfile } from '../../api/modules/account'
+import { LibraryRailMarks } from './LibraryRailMarks'
 import { cn } from '../../utils/cn'
 
 /** 角色中文名。与 PublicNav / AccountLayout 同一套口径（ROLE_LABELS 是后台那边用的）。 */
@@ -252,6 +253,10 @@ export function LibraryRail({ open, onOpen, onClose }: LibraryRailProps) {
             </Link>
           )}
         </nav>
+
+        {/* 我的下载记录 / 我的收藏 —— 数据来自 /resources/me/*（2026-12-23 后端开的接口）。
+            未登录时这里只显示一句提示，不发请求。 */}
+        <LibraryRailMarks active={open} />
       </div>
 
       {/* 底部：收起态一颗圆形放大镜，展开态膨胀成胶囊。同一个元素改宽高/圆角/对齐。 */}

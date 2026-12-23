@@ -63,7 +63,7 @@ PostgreSQL 是正式持久化数据库。所有涉及新增、更新、状态流
 | `notification` | `/api/v1/notifications` | `business-core` | 19 |
 | `content` | `/api/v1/content` | `business-core` | 55 |
 | `server-status` | `/api/v1/server-status` | `business-core` | 25 |
-| `resource` | `/api/v1/resources` | `business-core` | 29 |
+| `resource` | `/api/v1/resources` | `business-core` | 38 |
 | `admin` | `/api/v1/admin` | `business-core` | 10 |
 | `follows` | `/api/v1/follows` | `business-core` | 5 |
 | `onboarding` | `/api/v1/onboarding` | `admission-core` | 15 |
@@ -855,7 +855,7 @@ PostgreSQL 是 `server-status` 正式持久化验收依据。成功写接口必�
 
 资源状态流转规则为：`DRAFT`、`REJECTED` 和 `NEEDS_CHANGES` 可提交为 `PENDING_REVIEW`；`PENDING_REVIEW` 可转 `APPROVED`、`REJECTED` 或 `NEEDS_CHANGES`；`APPROVED` 和 `OFFLINE` 可发布为 `PUBLISHED`；`PUBLISHED` 可转 `OFFLINE`；`DRAFT`、`REJECTED`、`NEEDS_CHANGES` 和 `OFFLINE` 可转 `ARCHIVED` 或 `DELETED`；`ARCHIVED` 和 `DELETED` 为终态。重复提交审核、重复审核同一结果、重复发布、重复下线、重复归档或重复删除在状态已满足时返回当前状态，不得破坏已有响应格式。发布必须存在至少一个 `ENABLED` 且下载入口 `ACTIVE` 的版本，否则返回状态冲突。
 
-公开接口包括 `GET /`、`GET /{resourceId}`、`GET /by-slug/{slug}`、`GET /categories`、`GET /{resourceId}/versions` 和 `POST /{resourceId}/versions/{versionId}/download`。`GET /` 支持 `page`、`pageSize`、`keyword`、`type`、`categoryId`、`visibility`、`tag`、`minecraftVersion` 和 `sort`，`sort` 可为 `publishedAt_desc`、`updatedAt_desc`、`title_asc` 和 `downloadUpdatedAt_desc`，只返回 `PUBLISHED`、未超出可见时间窗口且非 `ADMIN_ONLY` 的资源。公开资源列表字段包括 `resourceId`、`slug`、`type`、`title`、`summary`、`coverUrl`、`visibility`、`category`、`tags`、`latestVersion`、`downloadAvailable`、`downloads`、`degraded`、`degradeReasons`、`publishedAt` 和 `updatedAt`。`downloads` 是该资源累计成功下载次数，由 `resource_download_records` 按 `resourceId` 聚合后一次查出（不逐条 count）；没有下载记录时为 `0`，前端据此决定是否显示「↓ N」。公开详情同样返回该字段。公开详情额外返回 `description`、`visibleFrom`、`visibleUntil`、`maintainerSnapshot`、公开版本列表和 `createdAt`。资源不存在、草稿、下线、归档、删除、隐藏或后台专用时返回 `404/43600`。公开响应不得包含 `adminNote`、`reviewOpinion`、`idempotencyKey`、`downloadUrl`、`sharePassword`、`internalPath`、节点凭据或运维命令字段。
+公开接口包括 `GET /`、`GET /{resourceId}`、`GET /by-slug/{slug}`、`GET /categories`、`GET /{resourceId}/versions` 和 `POST /{resourceId}/versions/{versionId}/download`。`GET /` 支持 `page`、`pageSize`、`keyword`、`type`、`categoryId`、`visibility`、`tag`、`minecraftVersion` 和 `sort`，`sort` 可为 `publishedAt_desc`、`updatedAt_desc`、`title_asc` 和 `downloadUpdatedAt_desc`，只返回 `PUBLISHED`、未超出可见时间窗口且非 `ADMIN_ONLY` 的资源。公开资源列表字段包括 `resourceId`、`slug`、`type`、`title`、`summary`、`coverUrl`、`visibility`、`category`、`tags`、`latestVersion`、`downloadAvailable`、`downloads`、`degraded`、`degradeReasons`、`publishedAt` 和 `updatedAt`。`downloads` 是该资源累计成功下载次数，由 `resource_download_records` 按 `resourceId` 聚合后一次查出（不逐条 count）；没有下载记录时为 `0`，前端据此决定是否显示「↓ N」。公开详情同样返回该字段。公开详情额外返回 `description`、`visibleFrom`、`visibleUntil`、`maintainerSnapshot`、公开版本列表和 `createdAt`。**`GET /{resourceId}` 与 `GET /by-slug/{slug}` 在带有效 token 时额外返回 `favoritedByMe`（布尔，表示当前登录用户是否已收藏该资源）；不带 token 或 token 已失效时按游客处理、不带这个字段，且不得因此返回 401**（本来就公开可见的详情不能因为 token 过期而看不了）。前端收藏按钮只能按这个字段初始化，不能用收藏计数反推。资源不存在、草稿、下线、归档、删除、隐藏或后台专用时返回 `404/43600`。公开响应不得包含 `adminNote`、`reviewOpinion`、`idempotencyKey`、`downloadUrl`、`sharePassword`、`internalPath`、节点凭据或运维命令字段。
 
 `GET /categories` 支持 `type`，只返回启用且未归档分类。分类字段包括 `categoryId`、`name`、`slug`、`description`、`icon`、`sortOrder`、`enabled`、`archived`、`createdAt`、`updatedAt` 和 `archivedAt`。`GET /{resourceId}/versions` 只返回公开资源下 `ENABLED`、未归档且存在下载入口的版本，字段包括 `versionId`、`versionName`、`title`、`changelog`、`minecraftVersions`、`loader`、`fileSizeBytes`、`checksumSha256`、`releasedAt`、`downloadEntryId`、`downloadAvailable` 和 `createdAt`。版本不存在返回 `404/43602`，下载入口不存在返回 `404/43603`。
 
@@ -917,6 +917,17 @@ PostgreSQL 是 `resource` 正式持久化验收依据。成功写接口必须经
 **持久化**：`resource_download_entries` 新增 `drive_node_path`、`drive_node_id` 两列，`loadAll()` 必须同时读回（列集不变量同上），否则一次全表重写就把节点信息洗成 `null`。`provider` 的 CHECK 白名单必须包含 `DRIVE_NODE`。V56 清空存量资源数据（`resource_download_records`、`resource_download_entries`、`resource_versions`、`resource_items` 与 `resource.*` 幂等记录），保留 `resource_categories` 与绑定。
 
 **验收口径**：真容器（`beiming-postgres`、`beiming-backend`、`beiming-frontend`、`drive-postgres`、`drive-app` 全部 healthy）下：建资源→建 `DRIVE_NODE` 版本（带 path）→发布→匿名下载拿 `/files/dl/{token}`→`GET` 返回 200 且 `Accept-Ranges: bytes`、`Range: bytes=0-99` 返回 206 + `Content-Range`→公开列表/详情 `downloads` 加 1→审计 `RESOURCE_DOWNLOADED` 不含 token 与内部密钥→换绑定账号后旧绑定验证失败时不覆盖→`PUT download-limit` 改值后下一次下载速率随之变化。
+
+### 我的下载记录与收藏（2026-12-23 定）
+
+登录用户可以查看自己的下载记录与收藏（资源库右抽屉的「下载记录 / 收藏夹」两段的数据源）。以下接口都只作用于当前登录用户自己的数据，不返回其他用户的记录；响应不得包含 `actorUserId`、`anonymous`、`requestId` 等内部字段。
+
+- `GET /api/v1/resources/me/downloads`：我的下载记录。未登录返回 `401/41000`。支持 `page`、`pageSize`（默认 20，最大 100，越界或非法返回 `400/40002`）。按下载时间倒序。每项字段：`ticketId`、`resourceId`、`resourceTitle`、`resourceSlug`、`versionId`、`versionName`、`downloadEntryId`、`provider`、`result`、`degraded`、`clientLabel`、`createdAt`。`resourceTitle`/`resourceSlug`/`versionName` 取当前内存模型的值，资源或版本已不存在时为 `null`。只包含 `actorUserId` 等于当前登录用户的记录（匿名下载不在其中）。
+- `GET /api/v1/resources/me/favorites`：我的收藏。未登录返回 `401/41000`。支持 `page`、`pageSize`。按收藏时间倒序。`items` 每项是公开资源摘要（与公开列表同口径 `publicSummary`，含 `downloads`、`category`、`latestVersion`、`downloadAvailable` 等）再加 `favoritedAt`。只返回当前仍公开可见的收藏：资源下线、归档、删除、改为 `ADMIN_ONLY` 或不在可见时间窗口内时不出现在列表里（避免点进去 404）。
+- `POST /api/v1/resources/{resourceId}/favorite`：收藏一个公开可见的资源。未登录返回 `401/41000`；资源不存在或不可公开返回 `404/43600`。成功返回 `200`，`data` 为 `{resourceId, favorited: true, favoritedAt}`，写入 `RESOURCE_FAVORITED` 审计与请求日志。重复收藏幂等返回当前收藏状态（`favoritedAt` 保持首次收藏时间，不刷新）。
+- `DELETE /api/v1/resources/{resourceId}/favorite`：取消收藏。未登录返回 `401/41000`；资源不存在返回 `404/43600`。成功返回 `200`，`data` 为 `{resourceId, favorited: false}`，写入 `RESOURCE_UNFAVORITED` 审计与请求日志。重复取消幂等返回成功。
+
+收藏落表 `resource_favorites`（`actor_user_id`、`resource_id`、`created_at`，唯一键 `(actor_user_id, resource_id)`），由 V57 迁移创建。收藏写和资源其他写接口一样走 `persistWrite` 的整表替换路径，与 `app_audit_logs`、`app_request_logs` 同一事务提交；`ResourcePersistence.loadAll()` 必须读回 `resource_favorites` 全部行并放进 `ResourceSnapshot`，否则下一次任何业务写（走 `replaceRows`）会把收藏整表清空——列集不变量同上。收藏不参与资源可见性判定，也不需要 `reason` 或 `idempotencyKey`。
 
 ## admin 模块接口
 

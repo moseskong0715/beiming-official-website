@@ -162,6 +162,12 @@ function mapResourceDetail(resource: BackendResource): ResourceDetailView {
     maintainerName: maintainer ? textOf(maintainer.displayName) : undefined,
     publishedAt: textOf(resource.publishedAt),
     updatedAt: textOf(resource.updatedAt),
+    // 只有登录时后端才回这个字段（游客不带）。保持 undefined，别兜成 false ——
+    // 「未登录」和「已登录但没收藏」是两种状态，按钮文案不一样。
+    favoritedByMe:
+      typeof (detail as { favoritedByMe?: unknown }).favoritedByMe === 'boolean'
+        ? (detail as { favoritedByMe: boolean }).favoritedByMe
+        : undefined,
     versions: Array.isArray(detail.versions) ? detail.versions.map(mapResourceVersion) : [],
   }
 }

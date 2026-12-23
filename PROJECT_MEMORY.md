@@ -4572,3 +4572,51 @@ requestId 取值按各模块既有设施，别照抄：`request.getAttribute("re
 - `npx tsc -p tsconfig.app.json --noEmit` exit 0（**根目录 `npx tsc --noEmit` 是空检查，别信它**——知识库 12-02 / 12-10 记过两次）。
 - 18080 实测（375 / 1440）：窄屏开抽屉 `role=dialog aria-modal=true`、Esc 后 role 归 null、x 0→-232；右抽屉 Esc 后 open=false w=62 且 `library_rail_open=0`；1440 side 232 / content 1146 / rail 62 / 无溢出 / 面包屑「首页/资源库」。三处 hash 一致 `index-CR3ofXj_.js`。
 - 提交 `5bc8e08`。
+
+## 2026-12-23 12:30 资源库 F 项：我的下载记录 / 我的收藏（后端开口）
+
+计划文件 `.local-docs/resource-drive-closeout-2026-12-23.md` 的 F 项原本写「后端没有接口，照搬就是假数据」—— 这轮把后端补上，右抽屉那两段不再是空壳。
+
+**改了什么**
+- `docs/api-reference.md`：「resource 模块接口」下新增「### 我的下载记录与收藏（2026-12-23 定）」四条端点契约 + `resource_favorites` 落表约束；模块表 `resource` 路由数按实测 mapping 数校正成 **38**（原来写 29，是 drive 五条上线时没同步的旧数）。
+- `V57__create_resource_favorites.sql`：`actor_user_id` / `resource_id` / `created_at`，`UNIQUE(actor_user_id, resource_id)`，外加 `(actor_user_id, created_at DESC)` 索引。
+- `ResourceModule.java`：
+  - `ResourcePersistence` / `NoopResourcePersistence` / `ResourcePostgresPersistence` 的 `persistSnapshot`、`persistWrite` 都加第四个集合 `favorites`；`ResourceSnapshot` 加 `favorites` 分量。
+  - `loadAll()` 读回 `resource_favorites`（**必须**：写路径 `replaceRows` 是 DELETE 全表 + 重插，漏读就会在下一次任何业务写后被静默清空）；`replaceRows` 增 `DELETE FROM resource_favorites` + `insertFavorite`（`ON CONFLICT DO NOTHING`）。
+  - `ResourceStore`：`favorites` 内存集合（`{actorUserId, resourceId, createdAt}`）；`bootstrap()` / `seed()` 同步清空与读回。
+  - 新方法 `myDownloads`、`myFavorites`、`setFavorite`；`ResourceController` 加 4 个 mapping。
+- 前端：`api/modules/resourceMarks.ts`（四接口封装）、`components/library/LibraryRailMarks.tsx`（折叠段 + 计数徽章 + 空态 + 独立降级），挂进 `LibraryRail` 展开区，只有 `open` 时才请求。
+
+**踩到的坑（已沉淀知识卡）**
+- `download()` 对 `visibility=PUBLIC` 的资源**即使带 token 也不解析用户**，下载记录写成匿名（`actorUserId=null`）。所以「验证下载记录归属」的测试必须用 AUTHENTICATED 资源；公开资源带 token 下载仍算匿名，这是既有口径、不是 bug。
+
+**新增测试**
+- 后端 `ResourceUserMarksContractTest`（2 条：字段齐全 + 不含内部字段 / 收藏全生命周期含幂等、下线隐藏、重发布回来看得见、审计）。
+- 后端 `ResourceUserMarksPostgresIntegrationTest`（3 条：收藏落表且**扛得住一次无关业务写的整表替换** / bootstrap 重载后仍在且能取消 / 下载记录按 `actor_user_id` 归属且匿名不归属）。
+- 前端 `LibraryRailMarks.test.tsx`（6 条：未登录不发请求、计数徽章、展开看链接、两套空态、收藏接口挂不影响下载段、已删资源不可点）。
+- 路由守卫 `apiRouteMappings` 216 → **220**（实测 `but was: 220`，4 条），`contains` 清单补三条新路径。
+
+**验收**
+- 后端：`BusinessCoreApiContractTest` 8/8、`ResourceUserMarksContractTest` 2/2、`ResourceUserMarksPostgresIntegrationTest` 3/3 全绿（含 4 条 `SQL evidence`）。
+- 前端：`npx tsc -p tsconfig.app.json --noEmit` exit 0；`npx vitest run` **110 文件 / 630 tests** 全绿；`npm run build` 过（tokens OK / web-rules OK）。
+- 部署：`index-CTu40aTe.js` 三处一致（dist / 容器 assets / curl 18080）。
+
+## 2026-12-23 13:40 资源库 F 项漏洞修正（1+2+3）与部署
+
+**漏洞 1+2：详情页有收藏入口、按钮态由后端回传**
+- 后端：`publicDetail(item, downloads, viewer)` 增加第三参；`publicResource(id, viewer)` / `publicResourceBySlug(slug, viewer)` 接受可选 `viewer`。controller 的 `GET /{resourceId}` 与 `GET /by-slug/{slug}` 加 `@RequestHeader(value="Authorization", required=false)` + `optionalUser()`（token 无效就当游客 → **不得因此 401**，本来公开的内容不能因 token 过期就看不到）。登录时响应加 `favoritedByMe`，游客不带该字段。
+- `hasFavorite(actorUserId, resourceId)` 键格式与 `setFavorite` 保持完全一致。
+- 前端：`ResourceDetailView` 加 `favoritedByMe?: boolean`；`mapResourceDetail` 透传（**保持 undefined，不兜成 false**——「未登录」和「未收藏」是两种状态）。
+- `ResourceDetailPage`：「下载」标题行右侧加收藏按钮（`Bookmark`/`BookmarkCheck`，`btn-ink-ghost` + `btn-ink-ghost-active text-ochre`，`aria-pressed`）；状态只按 `favoritedByMe` 初始化（**不用收藏计数反推**）；未登录跳登录带 `next`；失败**不翻按钮态**、错误走下载错误区；effect 依赖 `data?.resourceId, data?.favoritedByMe` 重置。
+- 漏洞 3：`resourceMarks.ts` 删掉重复的 `PageResult<T>`，改 `import type { PageResult } from '../../types/api'`。
+- `docs/api-reference.md` · resource 公开接口段补 `favoritedByMe` 契约（含「token 失效按游客、不得 401」「前端只能按该字段初始化，不能用计数反推」）。
+
+**新增测试**
+- 后端 `ResourceUserMarksContractTest` 加 1 条：游客不带该字段 / 登录未收藏 false / 收藏后 true（重请求仍在）/ 别人收藏不影响我 / by-slug 同口径 / 取消后 false / token 失效按游客且不 401（3→4 条）。
+- 前端 `ResourceDetailPage.test.tsx` 加 5 条：初始态按 `favoritedByMe` 初始化 / 点收藏调接口并翻态 / 点已收藏取消 / 失败不翻态 / 游客点了不调接口。测试 mock 里 `beforeEach` 必须 `mockReset` 两个收藏 mock（否则计数跨用例串）。
+
+**验收**
+- 后端 resource 全包 `-Dtest='cn.beiming.resource.*Test'` → **33 tests / 0 failures**（BUILD SUCCESS）。
+- 前端 `ResourceDetailPage.test.tsx` + `components/library/` → 5 文件 / 48 tests 全绿；`npx tsc -p tsconfig.app.json --noEmit` exit 0；`npm run build` 过（tokens OK / web-rules 2 条既有软提示）。
+- **部署**：前端新 hash `index-BhzbRVOc.js` 三处一致；后端 `mvn package -DskipTests` → `docker compose build backend` → `up -d backend`，容器 `Up (healthy)`，18080 上 `/api/v1/resources/me/favorites` 未登录 → **401**（新路由已上线）。
+- 剩余漏洞（未做，待定）：4 时间收口（`now()` 固定常量 → `favoritedAt` 全同一天）、5 `myDownloads`/`myFavorites` 读路径缺 synchronized。详见上一节的漏洞清单。

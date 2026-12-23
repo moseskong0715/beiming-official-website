@@ -220,9 +220,12 @@ class BusinessCoreApiContractTest {
         // 211 → 216：resource 接入北冥云盘文件后端五条（2026-12-21）——
         //   GET/PUT /resources/admin/drive-binding、POST /resources/admin/drive-binding/verify、
         //   GET/PUT /resources/admin/drive-download-limit。
+        // 216 → 220：resource 用户侧四跳（2026-12-23）——我的下载记录
+        //   GET /resources/me/downloads、我的收藏 GET /resources/me/favorites、
+        //   收藏 POST /resources/{resourceId}/favorite、取消收藏 DELETE 同一路径。
         // 注意：本 context 只扫 core/auth/profile/notification/content/serverstatus/resource/admin，
         // 不含 exam —— 剔除考核资格端点不在这里计数，别跟着加。
-        assertThat(apiRouteMappings).isEqualTo(216);
+        assertThat(apiRouteMappings).isEqualTo(220);
         assertThat(apiRoutes).contains(
                 "/api/v1/auth/me",
                 "/api/v1/auth/me/profile",
@@ -240,6 +243,9 @@ class BusinessCoreApiContractTest {
                 "/api/v1/content/home",
                 "/api/v1/server-status/overview",
                 "/api/v1/resources",
+                "/api/v1/resources/me/downloads",
+                "/api/v1/resources/me/favorites",
+                "/api/v1/resources/{resourceId}/favorite",
                 "/api/v1/admin/overview",
                 "/api/v1/business-core/health",
                 "/api/v1/business-core/admin/ops/summary",

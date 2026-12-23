@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Download, FileArchive } from 'lucide-react'
+import { Download, FileArchive, Bookmark, BookmarkCheck } from 'lucide-react'
 import { BackNav } from '../../components/content/BackNav'
 import { withVersionPrefix } from '../../components/content/format'
 import { PageLayout } from '../../components/layout/PageLayout'
@@ -23,6 +23,7 @@ import { InkStroke } from '../../components/common/InkStroke'
 import { useRequest } from '../../hooks/useRequest'
 import { useAuth } from '../../hooks/useAuth'
 import { downloadResource, getResourceDetail } from '../../api/modules/public'
+import { favoriteResource, unfavoriteResource } from '../../api/modules/resourceMarks'
 import { describeApiError } from '../../api/errorMessages'
 import { ROUTES } from '../../constants/routes'
 import type { ResourceDetailView, ResourceVersionView } from '../../types/view-models'
@@ -57,12 +58,52 @@ export function ResourceDetailPage() {
   const [downloaded, setDownloaded] = useState<string | null>(null)
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [managing, setManaging] = useState(false)
+  /* 收藏态只以接口回传的 `favoritedByMe` 初始化，绝不用收藏总数反推（总数是 1 不代表是我点的）。
+     游客/未登录是 undefined，按钮走「去登录」。 */
+  const [favorited, setFavorited] = useState<boolean | undefined>(undefined)
+  const [favoriting, setFavoriting] = useState(false)
   const role = useAuthStore((state) => state.user?.role)
   const canAdmin = role === 'ADMIN' || role === 'OWNER'
 
   useEffect(() => {
     if (id) run(() => getResourceDetail(id))
   }, [run, id])
+
+  /* 详情数据到了（或换了资源）就按后端回传初始化一次；没登录时是 undefined。 */
+  useEffect(() => {
+    setFavorited(data?.favoritedByMe)
+  }, [data?.resourceId, data?.favoritedByMe])
+
+  const handleToggleFavorite = async () => {
+    if (!data) return
+    if (!isAuthenticated) {
+      // 不弹错、不静默失败：直接带去登录，登完回到这一页。
+      window.location.href = `${ROUTES.LOGIN}?next=${encodeURIComponent(
+        ROUTES.RESOURCE_DETAIL.replace(':id', data.resourceId),
+      )}`
+      return
+    }
+    setFavoriting(true)
+    try {
+      if (favorited) {
+        await unfavoriteResource(data.resourceId)
+        setFavorited(false)
+      } else {
+        await favoriteResource(data.resourceId)
+        setFavorited(true)
+      }
+    } catch (e) {
+      // 失败不翻按钮态（翻了就是告诉用户「成功了」），只把原因挂到下载错误那条上复用。
+      const apiError = e as { code?: number; message?: string }
+      setDownloadError(
+        typeof apiError?.code === 'number'
+          ? describeApiError(apiError.code, apiError.message)
+          : '收藏操作失败，请稍后重试。',
+      )
+    } finally {
+      setFavoriting(false)
+    }
+  }
 
   const requiresLogin = data?.visibility === 'AUTHENTICATED' && !isAuthenticated
   const requiresMember = data?.visibility === 'MEMBER_ONLY' && !isAuthenticated
@@ -190,7 +231,24 @@ export function ResourceDetailPage() {
             </div>
           )}
 
-          <h2 className="font-display text-lg text-ochre mb-3">下载</h2>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg text-ochre">下载</h2>
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              disabled={favoriting}
+              aria-pressed={favorited === true}
+              title={isAuthenticated ? (favorited ? '取消收藏' : '收藏这个资源') : '登录后可收藏'}
+              className={
+                favorited
+                  ? 'btn-ink-ghost btn-ink-ghost-active inline-flex items-center gap-1.5 text-xs text-ochre disabled:opacity-60'
+                  : 'btn-ink-ghost inline-flex items-center gap-1.5 text-xs disabled:opacity-60'
+              }
+            >
+              {favorited ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+              <span>{favorited ? '已收藏' : '收藏'}</span>
+            </button>
+          </div>
 
           {requiresLogin || requiresMember ? (
             <div className="panel-ink p-4 text-sm text-text-secondary">

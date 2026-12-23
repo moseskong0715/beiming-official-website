@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,13 +97,15 @@ interface ResourcePersistence {
             java.util.List<Map<String, Object>> resources,
             java.util.List<Map<String, Object>> categories,
             java.util.Map<String, java.util.List<Map<String, Object>>> versionsByResourceId,
-            java.util.List<Map<String, Object>> downloadRecords) {
+            java.util.List<Map<String, Object>> downloadRecords,
+            java.util.List<Map<String, Object>> favorites) {
     }
 
     void persistSnapshot(Iterable<Map<String, Object>> resources,
                          Iterable<Map<String, Object>> categories,
                          Iterable<List<Map<String, Object>>> versions,
-                         Iterable<Map<String, Object>> downloadRecords);
+                         Iterable<Map<String, Object>> downloadRecords,
+                         Iterable<Map<String, Object>> favorites);
 
     void persistWrite(HttpServletRequest request,
                       AuthUser actor,
@@ -117,7 +120,8 @@ interface ResourcePersistence {
                       Iterable<Map<String, Object>> resources,
                       Iterable<Map<String, Object>> categories,
                       Iterable<List<Map<String, Object>>> versions,
-                      Iterable<Map<String, Object>> downloadRecords);
+                      Iterable<Map<String, Object>> downloadRecords,
+                      Iterable<Map<String, Object>> favorites);
     /**
      * 每个资源被下载过多少次（resourceId → 次数）。
      *
@@ -156,11 +160,11 @@ class NoopResourcePersistence implements ResourcePersistence {
     }
 
     @Override
-    public void persistSnapshot(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords) {
+    public void persistSnapshot(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords, Iterable<Map<String, Object>> favorites) {
     }
 
     @Override
-    public void persistWrite(HttpServletRequest request, AuthUser actor, String targetId, String action, Object reason, String idempotencyScope, String idempotencyKey, String fingerprint, Map<String, Object> payload, int responseCode, Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords) {
+    public void persistWrite(HttpServletRequest request, AuthUser actor, String targetId, String action, Object reason, String idempotencyScope, String idempotencyKey, String fingerprint, Map<String, Object> payload, int responseCode, Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords, Iterable<Map<String, Object>> favorites) {
     }
 
     @Override
@@ -214,14 +218,14 @@ class ResourcePostgresPersistence implements ResourcePersistence {
 
     @Override
     @Transactional
-    public void persistSnapshot(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords) {
-        replaceRows(resources, categories, versions, downloadRecords);
+    public void persistSnapshot(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords, Iterable<Map<String, Object>> favorites) {
+        replaceRows(resources, categories, versions, downloadRecords, favorites);
     }
 
     @Override
     @Transactional
-    public void persistWrite(HttpServletRequest request, AuthUser actor, String targetId, String action, Object reason, String idempotencyScope, String idempotencyKey, String fingerprint, Map<String, Object> payload, int responseCode, Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords) {
-        replaceRows(resources, categories, versions, downloadRecords);
+    public void persistWrite(HttpServletRequest request, AuthUser actor, String targetId, String action, Object reason, String idempotencyScope, String idempotencyKey, String fingerprint, Map<String, Object> payload, int responseCode, Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords, Iterable<Map<String, Object>> favorites) {
+        replaceRows(resources, categories, versions, downloadRecords, favorites);
         insertAudit(request, actor, targetId, action, reason);
         if (idempotencyKey != null) {
             insertIdempotency(actorId(actor), idempotencyScope, idempotencyKey, fingerprint, responseCode, payload);
@@ -416,7 +420,21 @@ class ResourcePostgresPersistence implements ResourcePersistence {
             loadedRecords.add(row);
         });
 
-        return new ResourceSnapshot(loadedResources, loadedCategories, loadedVersions, loadedRecords);
+        // 收藏必须读回：写路径是 replaceRows（整表替换），漏读就会在下一次任何业务写后
+        // 被洗成整表空 —— 收藏全丢，而且不报错。
+        java.util.List<Map<String, Object>> loadedFavorites = new java.util.ArrayList<>();
+        jdbc.query("""
+                SELECT actor_user_id, resource_id, created_at
+                FROM resource_favorites ORDER BY created_at
+                """, (org.springframework.jdbc.core.RowCallbackHandler) result -> {
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("actorUserId", result.getString("actor_user_id"));
+            row.put("resourceId", result.getString("resource_id"));
+            row.put("createdAt", instantText(result.getTimestamp("created_at")));
+            loadedFavorites.add(row);
+        });
+
+        return new ResourceSnapshot(loadedResources, loadedCategories, loadedVersions, loadedRecords, loadedFavorites);
     }
 
     private java.util.List<String> readStringList(String rawJson) {
@@ -461,18 +479,29 @@ class ResourcePostgresPersistence implements ResourcePersistence {
         return text.endsWith("+00:00") ? text.substring(0, text.length() - 6) + "Z" : text;
     }
 
-    private void replaceRows(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords) {
+    private void replaceRows(Iterable<Map<String, Object>> resources, Iterable<Map<String, Object>> categories, Iterable<List<Map<String, Object>>> versions, Iterable<Map<String, Object>> downloadRecords, Iterable<Map<String, Object>> favorites) {
         jdbc.update("DELETE FROM resource_download_records");
         jdbc.update("DELETE FROM resource_download_entries");
         jdbc.update("DELETE FROM resource_versions");
         jdbc.update("DELETE FROM resource_items");
         jdbc.update("DELETE FROM resource_categories");
+        jdbc.update("DELETE FROM resource_favorites");
         for (Map<String, Object> category : categories) insertCategory(category);
         for (Map<String, Object> item : resources) insertItem(item);
         for (List<Map<String, Object>> versionList : versions) {
             for (Map<String, Object> version : versionList) insertVersion(version);
         }
         for (Map<String, Object> record : downloadRecords) insertDownloadRecord(record);
+        for (Map<String, Object> favorite : favorites) insertFavorite(favorite);
+    }
+
+    private void insertFavorite(Map<String, Object> favorite) {
+        jdbc.update("""
+                INSERT INTO resource_favorites(id, actor_user_id, resource_id, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (actor_user_id, resource_id) DO NOTHING
+                """, UUID.randomUUID(), text(favorite, "actorUserId"), text(favorite, "resourceId"),
+                timestamp(text(favorite, "createdAt")));
     }
 
     private void insertCategory(Map<String, Object> category) {
@@ -635,13 +664,27 @@ class ResourceController {
     }
 
     @GetMapping("/{resourceId}")
-    Map<String, Object> publicResource(@PathVariable String resourceId) {
-        return ok(store.publicResource(resourceId));
+    Map<String, Object> publicResource(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                       @PathVariable String resourceId) {
+        return ok(store.publicResource(resourceId, optionalUser(authorization)));
     }
 
     @GetMapping("/by-slug/{slug}")
-    Map<String, Object> publicResourceBySlug(@PathVariable String slug) {
-        return ok(store.publicResourceBySlug(slug));
+    Map<String, Object> publicResourceBySlug(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                             @PathVariable String slug) {
+        return ok(store.publicResourceBySlug(slug, optionalUser(authorization)));
+    }
+
+    /**
+     * 可选登录：带了有效 token 就认人（用于回传 favoritedByMe），没带或 token 失效就当游客。
+     * 公开详情不能因为 token 过期就 401 —— 那样本来能看到的内容会看不到。
+     */
+    private AuthUser optionalUser(String authorization) {
+        try {
+            return auth.requireAuthenticated(authorization);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     @GetMapping("/categories")
@@ -663,6 +706,36 @@ class ResourceController {
         Map<String, Object> payload = store.download(auth, authorization, resourceId, versionId, body == null ? Map.of() : body, request);
         evidenceRecorder.recordDownloadWrite(request, "RESOURCE_DOWNLOADED", payload, HttpStatus.OK.value());
         return ok(payload);
+    }
+
+    @GetMapping("/me/downloads")
+    Map<String, Object> myDownloads(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                    @RequestParam Map<String, String> query) {
+        AuthUser actor = auth.requireAuthenticated(authorization);
+        return ok(store.myDownloads(actor, query));
+    }
+
+    @GetMapping("/me/favorites")
+    Map<String, Object> myFavorites(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                    @RequestParam Map<String, String> query) {
+        AuthUser actor = auth.requireAuthenticated(authorization);
+        return ok(store.myFavorites(actor, query));
+    }
+
+    @PostMapping("/{resourceId}/favorite")
+    Map<String, Object> favorite(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                 @PathVariable String resourceId,
+                                 HttpServletRequest request) {
+        AuthUser actor = auth.requireAuthenticated(authorization);
+        return ok(store.setFavorite(actor, resourceId, true, request));
+    }
+
+    @DeleteMapping("/{resourceId}/favorite")
+    Map<String, Object> unfavorite(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                   @PathVariable String resourceId,
+                                   HttpServletRequest request) {
+        AuthUser actor = auth.requireAuthenticated(authorization);
+        return ok(store.setFavorite(actor, resourceId, false, request));
     }
 
     @GetMapping("/admin/items")
@@ -951,6 +1024,8 @@ class ResourceStore {
     private final Map<String, Map<String, Object>> idem = new ConcurrentHashMap<>();
     private final List<Map<String, Object>> audits = new ArrayList<>();
     private final List<Map<String, Object>> downloadRecords = new ArrayList<>();
+    /** 收藏：每条 {actorUserId, resourceId, createdAt}。用户↔资源唯一，重复收藏不新增。 */
+    private final List<Map<String, Object>> favorites = new ArrayList<>();
     private final ResourcePersistence persistence;
     private final DriveClient driveClient;
     private volatile DriveBinding driveBinding;
@@ -1000,6 +1075,8 @@ class ResourceStore {
             versions.put(entry.getKey(), entry.getValue());
         }
         downloadRecords.addAll(snapshot.downloadRecords());
+        favorites.clear();
+        favorites.addAll(snapshot.favorites());
         restoreIdSeq();
     }
 
@@ -1031,6 +1108,7 @@ class ResourceStore {
         idem.clear();
         audits.clear();
         downloadRecords.clear();
+        favorites.clear();
         idSeq = 1000;
         addCategory("cat-client", "Client", "client", true, false);
         addCategory("cat-map", "Maps", "maps", true, false);
@@ -1081,7 +1159,7 @@ class ResourceStore {
         Map<String, Object> expired = addSeedResource("res-visible-expired", "visible-expired-pack", "CLIENT_PACK", "PUBLIC", "PUBLISHED", "cat-client", List.of("p0"));
         expired.put("visibleUntil", "2020-01-01T00:00:00Z");
         audit(null, "res-public-client", "RESOURCE_PUBLISHED", "SUCCESS", null, resource("res-public-client"), "seed");
-        persistence.persistSnapshot(resources.values(), categories.values(), versions.values(), downloadRecords);
+        persistence.persistSnapshot(resources.values(), categories.values(), versions.values(), downloadRecords, favorites);
     }
 
     private void seedDownloadCase(String id, String slug, String versionId, String entryStatus, String cloudMode) {
@@ -1105,15 +1183,15 @@ class ResourceStore {
         return pageResult(query, items);
     }
 
-    Map<String, Object> publicResource(String id) {
+    Map<String, Object> publicResource(String id, AuthUser viewer) {
         Map<String, Object> item = resource(id);
         if (!isPublicVisible(item) || "ADMIN_ONLY".equals(item.get("visibility"))) {
             throw new ApiException(404, 43600, "resource not found");
         }
-        return publicDetail(item, persistence.downloadCounts());
+        return publicDetail(item, persistence.downloadCounts(), viewer);
     }
 
-    Map<String, Object> publicResourceBySlug(String slug) {
+    Map<String, Object> publicResourceBySlug(String slug, AuthUser viewer) {
         return resources.values().stream()
                 .filter(item -> slug.equals(item.get("slug")))
                 .findFirst()
@@ -1121,7 +1199,7 @@ class ResourceStore {
                     if (!isPublicVisible(item) || "ADMIN_ONLY".equals(item.get("visibility"))) {
                         throw new ApiException(404, 43600, "resource not found");
                     }
-                    return publicDetail(item, persistence.downloadCounts());
+                    return publicDetail(item, persistence.downloadCounts(), viewer);
                 })
                 .orElseThrow(() -> new ApiException(404, 43600, "resource not found"));
     }
@@ -1227,6 +1305,111 @@ class ResourceStore {
         }
         persistWrite(request, user, resourceId, "RESOURCE_DOWNLOADED", "download", "resource.download.create", key, body, ticket, 200);
         return ticket;
+    }
+
+    /**
+     * 我的下载记录（账号自己的，不含匿名）。
+     *
+     * <p>数据源在 {@code downloadRecords}，每条都带 {@code actorUserId}（匿名时是 null）。
+     * 只按登录用户过滤，不暴露别人的记录；资源/版本已不存在时标题字段给 null，
+     * 记录本身仍保留（历史就是历史）。
+     */
+    Map<String, Object> myDownloads(AuthUser actor, Map<String, String> query) {
+        page(query);
+        List<Map<String, Object>> items = downloadRecords.stream()
+                .filter(record -> actor.id().equals(record.get("actorUserId")))
+                .sorted(Comparator.comparing((Map<String, Object> record) -> sortKey(record, "createdAt")).reversed())
+                .map(record -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    String resourceId = str(record.get("resourceId"));
+                    String versionId = str(record.get("versionId"));
+                    Map<String, Object> resource = resourceId == null ? null : resources.get(resourceId);
+                    Map<String, Object> version = null;
+                    if (resourceId != null && versionId != null) {
+                        version = versions.getOrDefault(resourceId, List.of()).stream()
+                                .filter(row -> versionId.equals(row.get("versionId")))
+                                .findFirst().orElse(null);
+                    }
+                    item.put("ticketId", record.get("ticketId"));
+                    item.put("resourceId", resourceId);
+                    item.put("resourceTitle", resource == null ? null : resource.get("title"));
+                    item.put("resourceSlug", resource == null ? null : resource.get("slug"));
+                    item.put("versionId", versionId);
+                    item.put("versionName", version == null ? null : version.get("versionName"));
+                    item.put("downloadEntryId", record.get("downloadEntryId"));
+                    item.put("provider", record.get("provider"));
+                    item.put("result", record.get("result"));
+                    item.put("degraded", record.get("degraded"));
+                    item.put("clientLabel", record.get("clientLabel"));
+                    item.put("createdAt", record.get("createdAt"));
+                    return item;
+                })
+                .toList();
+        return pageResult(query, items);
+    }
+
+    /**
+     * 我的收藏。只列当前仍公开可见的资源 —— 下线/归档/删除/改 ADMIN_ONLY/出可见窗口的一律不出现，
+     * 否则列表里挂着点进去 404 的死链（同 community myFavorites 的口径）。
+     */
+    Map<String, Object> myFavorites(AuthUser actor, Map<String, String> query) {
+        page(query);
+        Map<String, Long> downloads = persistence.downloadCounts();
+        List<Map<String, Object>> items = favorites.stream()
+                .filter(favorite -> actor.id().equals(favorite.get("actorUserId")))
+                .sorted(Comparator.comparing((Map<String, Object> favorite) -> sortKey(favorite, "createdAt")).reversed())
+                .map(favorite -> {
+                    Map<String, Object> resource = resources.get(str(favorite.get("resourceId")));
+                    if (resource == null || !isPublicVisible(resource) || "ADMIN_ONLY".equals(resource.get("visibility"))) {
+                        return null;
+                    }
+                    Map<String, Object> item = publicSummary(resource, downloads);
+                    item.put("favoritedAt", favorite.get("createdAt"));
+                    return item;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+        return pageResult(query, items);
+    }
+
+    /**
+     * 收藏 / 取消收藏。只允许收藏公开可见资源；重复操作幂等。
+     *
+     * <p>{@code favoritedAt} 保持首次收藏时间，重复收藏不刷新（前端用它排「最近收藏」）。
+     */
+    synchronized Map<String, Object> setFavorite(AuthUser actor, String resourceId, boolean enabled, HttpServletRequest request) {
+        Map<String, Object> item = resource(resourceId);
+        if (enabled && (!isPublicVisible(item) || "ADMIN_ONLY".equals(item.get("visibility")))) {
+            throw new ApiException(404, 43600, "resource not found");
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("resourceId", resourceId);
+        if (enabled) {
+            Map<String, Object> existing = favorites.stream()
+                    .filter(favorite -> actor.id().equals(favorite.get("actorUserId"))
+                            && resourceId.equals(favorite.get("resourceId")))
+                    .findFirst().orElse(null);
+            if (existing == null) {
+                existing = mapOf("actorUserId", actor.id(), "resourceId", resourceId, "createdAt", now());
+                favorites.add(existing);
+                audit(actor, resourceId, "RESOURCE_FAVORITED", "SUCCESS", null, existing, "favorite");
+                result.put("favorited", true);
+                result.put("favoritedAt", existing.get("createdAt"));
+                persistWrite(request, actor, resourceId, "RESOURCE_FAVORITED", "favorite", null, null, Map.of(), result, 200);
+            } else {
+                result.put("favorited", true);
+                result.put("favoritedAt", existing.get("createdAt"));
+            }
+        } else {
+            boolean removed = favorites.removeIf(favorite -> actor.id().equals(favorite.get("actorUserId"))
+                    && resourceId.equals(favorite.get("resourceId")));
+            if (removed) {
+                audit(actor, resourceId, "RESOURCE_UNFAVORITED", "SUCCESS", null, null, "unfavorite");
+                persistWrite(request, actor, resourceId, "RESOURCE_UNFAVORITED", "unfavorite", null, null, Map.of(), result, 200);
+            }
+            result.put("favorited", false);
+        }
+        return result;
     }
 
     Map<String, Object> adminItems(Map<String, String> query) {
@@ -1612,11 +1795,29 @@ class ResourceStore {
     }
 
     private Map<String, Object> publicDetail(Map<String, Object> item, Map<String, Long> downloads) {
+        return publicDetail(item, downloads, null);
+    }
+
+    /**
+     * 资源详情。{@code viewer} 非空时回传 {@code favoritedByMe} —— 收藏按钮的三样东西缺一就会骗人：
+     * 后端回该字段、前端按它初始化、点击后以接口返回为准。游客不带这个字段（不写死 false）。
+     */
+    private Map<String, Object> publicDetail(Map<String, Object> item, Map<String, Long> downloads, AuthUser viewer) {
         Map<String, Object> result = publicSummary(item, downloads);
         copy(result, item, "description", "visibleFrom", "visibleUntil", "createdAt");
         result.put("maintainerSnapshot", item.get("maintainerSnapshot"));
         result.put("versions", publicVersions(item.get("resourceId").toString()));
+        if (viewer != null) {
+            result.put("favoritedByMe", hasFavorite(viewer.id(), item.get("resourceId").toString()));
+        }
         return result;
+    }
+
+    /** 键格式必须与 {@link #setFavorite} 完全一致（actorUserId + resourceId），否则按钮态会错。 */
+    private boolean hasFavorite(String actorUserId, String resourceId) {
+        return favorites.stream()
+                .anyMatch(favorite -> actorUserId.equals(favorite.get("actorUserId"))
+                        && resourceId.equals(favorite.get("resourceId")));
     }
 
     private Map<String, Object> publicVersion(Map<String, Object> version) {
@@ -1929,7 +2130,7 @@ class ResourceStore {
 
     private void persistWrite(HttpServletRequest request, AuthUser actor, String targetId, String action, Object reason, String idempotencyScope, String idempotencyKey, Map<String, Object> body, Map<String, Object> payload, int responseCode) {
         String fingerprint = idempotencyKey == null ? null : stable(body);
-        persistence.persistWrite(request, actor, targetId, action, reason, idempotencyScope, idempotencyKey, fingerprint, payload, responseCode, resources.values(), categories.values(), versions.values(), downloadRecords);
+        persistence.persistWrite(request, actor, targetId, action, reason, idempotencyScope, idempotencyKey, fingerprint, payload, responseCode, resources.values(), categories.values(), versions.values(), downloadRecords, favorites);
     }
 
     private String actorId(AuthUser actor) {

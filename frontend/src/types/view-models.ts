@@ -573,6 +573,8 @@ export interface ResourceDetailView {
   maintainerName?: string
   publishedAt?: string
   updatedAt?: string
+  /** 当前登录用户是否已收藏。只有登录时后端才回；游客是 undefined，不能兜成 false。 */
+  favoritedByMe?: boolean
   versions: ResourceVersionView[]
 }
 
