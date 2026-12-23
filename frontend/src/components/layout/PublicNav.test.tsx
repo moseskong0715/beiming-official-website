@@ -229,4 +229,39 @@ describe('移动端抽屉', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭导航菜单' }))
     expect(document.getElementById('bm-mobile-drawer')).toBeNull()
   })
+
+  it('按 Esc 会收起移动端抽屉、分组下拉与账户下拉', () => {
+    useAuthStore.setState({
+      token: 't',
+      user: { userId: 'u1', username: 'tester', role: 'USER', permissions: [] },
+      isAuthenticated: true,
+    })
+    const { container } = renderNav()
+
+    // 移动端抽屉
+    fireEvent.click(screen.getByRole('button', { name: '打开导航菜单' }))
+    expect(document.getElementById('bm-mobile-drawer')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.getElementById('bm-mobile-drawer')).toBeNull()
+
+    // 分组下拉
+    const btn = groupButton(container, '内容')
+    fireEvent.pointerEnter(btn.parentElement!)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+
+    // 账户下拉
+    const accountTrigger = screen.getByRole('button', { name: /tester/ })
+    fireEvent.click(accountTrigger)
+    expect(accountTrigger.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(accountTrigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('窄屏时搜索区靠右对齐，靠近汉堡按钮', () => {
+    const { container } = renderNav()
+    const linksWrap = container.querySelector('.bm-nav-links')
+    expect(linksWrap?.className).toContain('max-lg:justify-end')
+  })
 })

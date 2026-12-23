@@ -177,9 +177,26 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
       if (target?.closest?.('.bm-account-menu')) return
       setMenuOpen(false)
     }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [menuOpen])
+
+  // 移动端抽屉：按 Esc 收起，与资源库侧栏保持一致的键盘体验。
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
 
   /**
    * 退出登录。后端失败也要清本地态——会话本来就过期时
@@ -241,7 +258,7 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
     setOpenGroup(null)
   }, [location.pathname])
 
-  // 点面板和按钮以外的地方收起
+  // 点面板和按钮以外的地方收起，按 Esc 也能收起
   useEffect(() => {
     if (!openGroup) return undefined
     const onDown = (event: PointerEvent) => {
@@ -249,8 +266,15 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
       if (target?.closest?.('.bm-nav-drop-wrap')) return
       setOpenGroup(null)
     }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenGroup(null)
+    }
     document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [openGroup])
 
   const isActive = (to: string) => {
@@ -300,7 +324,7 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
 
           {/* 三栏（2026-12-08）：原来是「品牌靠左 + 全部东西靠右」，中间一大段空、
               右边 11 项加搜索加账户挤成一坨。改成品牌 / 导航 / 账户三段各自定位。 */}
-          <div className="flex flex-1 items-center justify-center gap-1 bm-nav-links min-w-0">
+          <div className="flex flex-1 items-center justify-center max-lg:justify-end max-lg:pr-1 gap-1 bm-nav-links min-w-0">
             <div className="hidden lg:flex items-center gap-1">
             {NAV_ITEMS.map((item) => {
               if (!item.items) {
@@ -398,8 +422,6 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
                 </div>
               )
             })}
-            </div>
-
             {/* 考核入口（2026-12-04）：没考过的人在「资源」右边看到它，
                 考过就收走 —— 记录挪到个人中心，那儿也能申请重考。
                 协助者以上常驻，因为阅卷台也在这页。 */}
@@ -428,6 +450,7 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
                 />
               </Link>
             )}
+            </div>
 
             {/* 站内搜索入口（2026-12-03）：六个直达项不动，搜索单独一枚图标。
                 放在 `hidden lg:flex` 链接容器**外面**，窄屏（抽屉模式）与桌面都能看到；
