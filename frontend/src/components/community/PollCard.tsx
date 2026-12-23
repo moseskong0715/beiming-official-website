@@ -184,7 +184,7 @@ export function PollCard({
                       'absolute inset-y-0 left-0 origin-left',
                       mine ? 'bg-indigo/[0.14]' : 'bg-ink/[0.07]',
                     )}
-                    style={{ width: `${width}%`, transition: 'width 428ms cubic-bezier(.4,0,.2,1)' }}
+                    style={{ width: `${width}%`, transition: 'width 280ms cubic-bezier(.4,0,.2,1)' }}
                   />
                 )}
                 <span className="relative flex items-center justify-between gap-3">

@@ -234,7 +234,7 @@ export function CommandPalette() {
             }}
             onKeyDown={onKeyDown}
             placeholder="想去哪，或者搜点什么…"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-text-primary outline-none placeholder:text-text-faint"
+            className="min-w-0 flex-1 rounded-sm bg-transparent text-[14px] text-text-primary outline-none focus-visible:ring-1 focus-visible:ring-indigo/50 placeholder:text-text-faint"
             aria-label="命令面板输入"
           />
           {term && (
