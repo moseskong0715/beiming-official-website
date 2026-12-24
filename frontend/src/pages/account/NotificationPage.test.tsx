@@ -29,16 +29,23 @@ const notifications = [
   },
 ]
 
-const getMyNotifications = vi.fn(async (_params?: Record<string, unknown>) => ({
+const getMyNotifications = vi.fn<
+  (params?: Record<string, unknown>) => Promise<{
+    items: Array<Record<string, unknown>>
+    page: number
+    pageSize: number
+    total: number
+  }>
+>(async () => ({
   items: notifications,
   page: 1,
   pageSize: 20,
   total: notifications.length,
 }))
 const getUnreadCount = vi.fn(async () => ({ unreadCount: 1 }))
-const markNotificationRead = vi.fn(async (_id: string) => ({}))
+const markNotificationRead = vi.fn<(id: string) => Promise<Record<string, unknown>>>(async () => ({}))
 const markAllNotificationsRead = vi.fn(async () => ({ updatedCount: 1 }))
-const archiveNotification = vi.fn(async (_id: string) => ({}))
+const archiveNotification = vi.fn<(id: string) => Promise<Record<string, unknown>>>(async () => ({}))
 
 vi.mock('../../api/modules/account', () => ({
   getMyNotifications: (params?: Record<string, unknown>) => getMyNotifications(params),
