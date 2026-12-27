@@ -23,7 +23,7 @@
 | 最新提交 | `c72dd73` 第二批首页手卷与 14 个公开页棉宣 → `857e3f0` 第一批登录册 → `0a6b76d` resource DRIVE_MOUNT |
 | 迁移最新号 | `V61__resource_drive_mount_provider.sql`（共 61 个迁移脚本） |
 | 后端模块包 | `backend/src/main/java/cn/beiming/` 下 37 个包 |
-| 文档 | 只有 `docs/api-reference.md`（1282 行，API 唯一真源）和 `docs/system-design.md`（281 行）。`docs/rules/` 与 `docs/backend-gaps-2026-12-03.md` 是历史遗留，新增 `docs/` 文件前必须先问花蝉 |
+| 文档 | 只有 `docs/api-reference.md`（1282 行，API 唯一真源）和 `docs/system-design.md`（281 行）。`docs/rules/` 与 `docs/backend-gaps-2026-12-03.md` 花蝉 12-27 说要留着（见 §1）；新增 `docs/` 文件前必须先问花蝉 |
 
 **测试基线（判「有没有弄坏」就拿这两个数比）**
 
@@ -64,6 +64,9 @@
   activity 报名 12-05），改任何管理端点前先确认它认不认真实会话。
 - **17 条固定铁律**见 `AGENTS.md`（含 `.local-docs/` 不进仓库、删除只许删单个明确路径、
   高风险操作先建可回退点、每步单独 commit）。本文件不重复。
+- **`docs/` 的例外（花蝉 2026-12-27 明确「留着吧」）**：AGENTS.md 写「`docs/` 只保留
+  `api-reference.md` 和 `system-design.md`」，但现有的 `docs/rules/` 与
+  `docs/backend-gaps-2026-12-03.md` **保留不动**，不要当越界去清理。新增 `docs/` 文件仍需先问他。
 
 ---
 
