@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../constants/routes'
 import { useAuthStore } from '../../store/authStore'
+import { useLayoutStore } from '../../store/layoutStore'
 import { getMyProfile, logout as logoutApi } from '../../api/modules/account'
 import { AuthBook } from '../auth/AuthBook'
 import { useExamGate } from '../../hooks/useExamGate'
 import { usePermissions } from '../../hooks/usePermissions'
 import { cn } from '../../utils/cn'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Moon, Sun } from 'lucide-react'
 
 /**
  * 一级导航。
@@ -83,6 +84,8 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, user, clearAuth } = useAuthStore()
+  const theme = useLayoutStore((s) => s.theme)
+  const toggleTheme = useLayoutStore((s) => s.toggleTheme)
   // HELPER 及以上才能进后台（与 router.tsx 里 /admin 的 requiredRole 同口径）
   const { hasRole } = usePermissions()
   const canEnterAdmin = hasRole('HELPER')
@@ -477,6 +480,23 @@ export function PublicNav({ variant = 'solid', sticky = false }: {
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="M15.5 15.5 20.5 20.5" />
               </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              aria-pressed={theme === 'light'}
+              className="ml-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg
+                text-text-secondary hover:bg-ink/10 hover:text-text-primary transition-colors
+                focus:outline-none focus-visible:ring-1 focus-visible:ring-ochre/60"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
             </button>
 
           </div>

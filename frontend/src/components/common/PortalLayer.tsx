@@ -15,15 +15,12 @@
  * 所以这里先看一眼页面当前是不是纸色主题，再把它补到 Portal 的包装层上。
  * 用 `display: contents` 让包装层不参与布局，只负责传递 CSS 变量。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useLayoutStore } from '../../store/layoutStore'
 
 export function PortalLayer({ children }: { children: ReactNode }) {
-  const [paper, setPaper] = useState(false)
-
-  useEffect(() => {
-    setPaper(document.querySelector('.paper-light') !== null)
-  }, [])
+  const paper = useLayoutStore((s) => s.theme === 'light')
 
   /*
    * 锁住背景滚动（花蝉 2026-12-13 提的「两根滚动条」）：

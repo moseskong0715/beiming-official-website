@@ -13,6 +13,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PublicNav } from './PublicNav'
 import { useAuthStore } from '../../store/authStore'
+import { useLayoutStore } from '../../store/layoutStore'
 
 /** 五项直达：顺序与 href 都写死在这，改结构时这里会红，提醒同步。 */
 const LINKS = [
@@ -66,6 +67,7 @@ function groupButton(container: HTMLElement, label: string) {
 
 beforeEach(() => {
   useAuthStore.setState({ token: null, user: null, isAuthenticated: false })
+  useLayoutStore.getState().setTheme('dark')
 })
 
 describe('顶栏一级导航', () => {
@@ -263,5 +265,22 @@ describe('移动端抽屉', () => {
     const { container } = renderNav()
     const linksWrap = container.querySelector('.bm-nav-links')
     expect(linksWrap?.className).toContain('max-lg:justify-end')
+  })
+
+  it('黑白模式切换按钮会同步切换 store 与 html.paper-light', () => {
+    renderNav()
+    const toggle = screen.getByRole('button', { name: '切换到浅色模式' })
+    expect(document.documentElement.classList.contains('paper-light')).toBe(false)
+
+    fireEvent.click(toggle)
+    expect(useLayoutStore.getState().theme).toBe('light')
+    expect(document.documentElement.classList.contains('paper-light')).toBe(true)
+    expect(document.documentElement.dataset.theme).toBe('light')
+
+    const back = screen.getByRole('button', { name: '切换到深色模式' })
+    fireEvent.click(back)
+    expect(useLayoutStore.getState().theme).toBe('dark')
+    expect(document.documentElement.classList.contains('paper-light')).toBe(false)
+    expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })

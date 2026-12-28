@@ -30,6 +30,7 @@ import { SiteFooter } from './SiteFooter'
 import { PageErrorBoundary } from './PageErrorBoundary'
 import { useState } from 'react'
 import { useAuthStore } from '../../store/authStore'
+import { useLayoutStore } from '../../store/layoutStore'
 import { cn } from '../../utils/cn'
 import type { NavDirection } from '../../app/navDepth'
 
@@ -102,26 +103,19 @@ export function AppShell({ pathname, children }: { pathname: string; children: R
   }
   // 水滴侧栏只在**已登录**的公开页出现；后台已经有 AdminSidebar，不再叠一层。
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const theme = useLayoutStore((state) => state.theme)
   const showWaterDrop = isAuthenticated && !staff
-  /**
-   * 浅色水墨主题的适用范围（花蝉 2026-11-29 定的）：
-   * **登录后的公开页全部用宣纸浅色**，不再只限社区。
-   *
-   * 判据用「已登录」而不是一个个路径白名单 —— 白名单每加一页就得记得回来补，
-   * 漏一页就出现「同一次浏览里两种皮肤」。
-   *
-   * 为什么后台（/admin /ops）仍然保持深色：那是运维界面，密排表格和高亮状态色
-   * 在深底上对比更好，且 AdminSidebar 自成一套。要统一时单独一轮改，别顺手。
-   *
-   * 未登录时仍用深色 —— 首页那屏是整页视差视觉，浅色会塌掉。
-   */
-  const paper = isAuthenticated && !staff
+  // 主题由全局黑白模式开关统一控制（与首页、登录页、弹层共用一套状态），不再按登录态割裂
+  const paper = theme === 'light'
   // 云盘整幅页：豁免公开页的版心/外边距/水滴留白，也不渲染页脚与水滴侧栏（花蝉 2026-12-22）
   const library = isLibraryPath(pathname)
 
   if (staff) {
     return (
-      <div className="min-h-screen bg-surface-dark flex flex-col relative isolate">
+      <div className={cn(
+        'min-h-screen bg-surface-dark flex flex-col relative isolate',
+        paper && 'paper-light',
+      )}>
       {/* 键盘用户第一个 Tab 就能跳过顶栏与侧栏。href 指向 main 的 id，
           main 必须同时有 tabIndex={-1} —— 否则浏览器只滚过去、焦点还留在原地。 */}
       <a href="#main-content" className="skip-link">跳到主内容</a>

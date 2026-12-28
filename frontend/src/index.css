@@ -1142,6 +1142,49 @@
   border-bottom-color: rgba(247, 245, 240, 0.08);
 }
 
+.paper-light .bm-nav-overlay {
+  background-color: rgba(247, 245, 240, 0.78);
+  border-bottom-color: rgba(26, 26, 26, 0.08);
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #4A4A4A;
+  --color-text-muted: #5A5A5A;
+  --color-ink: #1A1A1A;
+  --color-nav-muted: #4A4A4A;
+}
+
+/* 首页浅色模式：柔化压暗遮罩，使全站切浅色时首页与内页统一 */
+.paper-light .home-section-scrim {
+  background-color: rgba(242, 238, 229, 0.62);
+}
+.paper-light .home-hero-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(242, 238, 229, 0.74),
+    rgba(242, 238, 229, 0.44),
+    rgba(242, 238, 229, 0.76)
+  );
+}
+.paper-light .home-hero-glow {
+  background: radial-gradient(
+    ellipse 62% 52% at 50% 42%,
+    rgba(248, 247, 243, 0.72),
+    rgba(248, 247, 243, 0.36) 46%,
+    transparent 76%
+  ) !important;
+}
+.paper-light .home-hero-title {
+  color: #464E52;
+  text-shadow: none;
+}
+.paper-light .home-hero-title > span {
+  text-shadow:
+    0 1px 2px rgba(248, 247, 243, 0.90),
+    0 6px 22px rgba(248, 247, 243, 0.72) !important;
+}
+.paper-light .home-hero-subtitle {
+  text-shadow: 0 1px 10px rgba(248, 247, 243, 0.85) !important;
+}
+
 /* 墨迹层是 z-0 的定位元素，会盖住**非定位**的 static 元素（顶栏就是）。
    所以顶栏必须自己也定位并给 z-index，否则纸纹和水墨会糊在导航文字上面。
 
@@ -1497,15 +1540,14 @@ nav.bm-nav:not(.bm-nav-overlay) {
   .auth-backdrop {
     position: absolute;
     inset: 0;
-    /* 2026-12-08 花蝉：原来整页压暗 + 虚化，跟全站的纸面不在一个世界。
-       当时改成整页不透明纸面（桌面最深、叠纸中间、卡面最亮）。
-       2026-12-10 花蝉：「登录背景只做背景虚化就行，现在都看不到背景了」——
-       改成「半透明纸色 + 背景虚化」：底下的水墨晕染（InkWashBg）透过纸色看得见，
-       但被 blur 糊掉细节，卡片仍是画面里最亮的一层。
-       注意别再把 background 写成不透明的 —— 一不透明，虚化就等于没做。 */
-    background: rgb(237 232 221 / 0.12);
+    /* 默认深色主题：半透明墨色虚化，与深色首页统一 */
+    background: rgba(12, 16, 20, 0.56);
     -webkit-backdrop-filter: blur(10px) saturate(105%);
     backdrop-filter: blur(10px) saturate(105%);
+  }
+  .paper-light .auth-backdrop {
+    /* 浅色宣纸主题：半透明纸色虚化，透出底层水墨晕染 */
+    background: rgb(237 232 221 / 0.12);
   }
 
   .panel-rice {
@@ -1526,22 +1568,36 @@ nav.bm-nav:not(.bm-nav-overlay) {
   .auth-input-light {
     width: 100%;
     padding: 0.625rem 1rem;
-    background-color: rgba(31, 42, 48, 0.035);
+    background-color: rgba(247, 245, 240, 0.06);
     /* 1px 透明边而不是 border:none —— 聚焦换色时文字不会跳一下 */
-    border: 1px solid transparent;
+    border: 1px solid rgba(247, 245, 240, 0.12);
     border-radius: var(--radius-md);
     color: var(--color-paper-ink);
     font-size: 0.875rem;
     outline: none;
     box-shadow:
-      inset 0 2px 3px rgba(31, 42, 48, 0.10),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+      inset 0 2px 3px rgba(0, 0, 0, 0.24),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
     transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
   }
   .auth-input-light::placeholder {
     color: var(--color-paper-muted);
   }
   .auth-input-light:focus {
+    background-color: rgba(247, 245, 240, 0.09);
+    border-color: var(--color-indigo-light);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.20),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .paper-light .auth-input-light {
+    background-color: rgba(31, 42, 48, 0.035);
+    border-color: transparent;
+    box-shadow:
+      inset 0 2px 3px rgba(31, 42, 48, 0.10),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+  }
+  .paper-light .auth-input-light:focus {
     background-color: rgba(31, 42, 48, 0.02);
     border-color: var(--color-indigo);
     box-shadow:
@@ -1649,34 +1705,55 @@ nav.bm-nav:not(.bm-nav-overlay) {
     position: absolute;
     inset: 0;
     border-radius: var(--radius-xl);
-    /* 纸边线：不靠色差，靠一道明确的边把每层分开。
-       纯色差在缩略图上会糊成一团（实测只差 10 级时看不出来）。 */
-    border: 1px solid rgba(31, 42, 48, 0.16);
+    border: 1px solid rgba(247, 245, 240, 0.09);
     pointer-events: none;
   }
   .bm-sheet-under-1 {
     transform: translate(5px, 6px) rotate(0.42deg);
-    background: #F1ECDF;
-    box-shadow: 0 10px 20px -12px rgba(31, 42, 48, 0.26);
+    background: #232629;
+    box-shadow: 0 10px 20px -12px rgba(0, 0, 0, 0.45);
   }
   .bm-sheet-under-2 {
     transform: translate(-7px, 11px) rotate(-0.34deg);
+    background: #1C1F22;
+    box-shadow: 0 18px 30px -16px rgba(0, 0, 0, 0.55);
+  }
+  .paper-light .bm-sheet-under {
+    border-color: rgba(31, 42, 48, 0.16);
+  }
+  .paper-light .bm-sheet-under-1 {
+    background: #F1ECDF;
+    box-shadow: 0 10px 20px -12px rgba(31, 42, 48, 0.26);
+  }
+  .paper-light .bm-sheet-under-2 {
     background: #E5DECC;
     box-shadow: 0 18px 30px -16px rgba(31, 42, 48, 0.28);
   }
 
-  /* 卡面：两面（登录/注册）叠在同一格，卡片高度取较高那面。
-     overflow:hidden 必须有 —— 墨要裁在卡片里，不能渗到外面。 */
+  /* 卡面：默认深色墨卡，浅色模式切换回宣纸卡；两面（登录/注册）叠在同一格。 */
   .bm-card {
     position: relative;
     display: grid;
     grid-template-areas: 'face';
     border-radius: var(--radius-xl);
-    background-color: var(--color-paper-bg, #FCFCF8);
+    --color-paper-ink: #F7F5F0;
+    --color-paper-muted: #A8A39A;
+    --color-jade-deep: #57AE90;
+    background-color: var(--color-surface, #2D2D2D);
+    border: 1px solid rgba(247, 245, 240, 0.10);
+    color: var(--color-text-primary);
     overflow: hidden;
-    /* 极大极淡的阴影（花蝉定的量级），不要硬阴影。
-       ⚠ 不能太大：阴影会顺着卡片边缘外溢、把底下那两张纸的露边整个吃掉，
-         叠纸就白做了（2026-12-08 实测 0 40px 80px -40px 时露边不可见）。 */
+    box-shadow:
+      0 24px 48px -26px rgba(0, 0, 0, 0.65),
+      0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  }
+  .paper-light .bm-card {
+    --color-paper-ink: #1F2A30;
+    --color-paper-muted: #6B7B85;
+    --color-jade-deep: #3F7F68;
+    background-color: var(--color-paper-bg, #FCFCF8);
+    border-color: transparent;
+    color: #1F2A30;
     box-shadow:
       0 24px 46px -30px rgba(31, 42, 48, 0.22),
       0 1px 0 rgba(255, 255, 255, 0.8) inset;
@@ -1788,6 +1865,9 @@ nav.bm-nav:not(.bm-nav-overlay) {
   .bm-login-tip-rule {
     height: 1px;
     margin-bottom: 0.7rem;
+    background: linear-gradient(90deg, transparent, rgba(247, 245, 240, 0.16) 16%, rgba(247, 245, 240, 0.16) 84%, transparent);
+  }
+  .paper-light .bm-login-tip-rule {
     background: linear-gradient(90deg, transparent, #CFC7B7 16%, #CFC7B7 84%, transparent);
   }
 
@@ -1801,11 +1881,15 @@ nav.bm-nav:not(.bm-nav-overlay) {
     font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: #2E5A6B;
-    background: rgba(46, 90, 107, 0.10);
+    color: var(--color-indigo-ink);
+    background: rgba(107, 168, 191, 0.14);
     border-radius: 999px;
     padding: 0.1rem 0.5rem;
     white-space: nowrap;
+  }
+  .paper-light .bm-login-tip-tag {
+    color: #2E5A6B;
+    background: rgba(46, 90, 107, 0.10);
   }
   .bm-login-tip-sub {
     font-size: 0.625rem;
@@ -1841,6 +1925,9 @@ nav.bm-nav:not(.bm-nav-overlay) {
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.55;
+    color: var(--color-text-secondary);
+  }
+  .paper-light .bm-note-text {
     color: #22333D;
   }
 

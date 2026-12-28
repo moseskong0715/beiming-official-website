@@ -38,8 +38,7 @@ export function LoginPage() {
     // relative + isolate：给 InkWashBg 的 z-0 一个层叠上下文，
     // 否则它的 fixed 层会落到父容器背景之后（同 AppShell 那处注释）。
     <div
-      className="relative isolate min-h-screen overflow-hidden flex items-center justify-center"
-      style={{ backgroundColor: 'var(--color-rice-100)' }}
+      className="relative isolate min-h-screen bg-surface-dark overflow-hidden flex items-center justify-center"
     >
       {/* 2026-12-10 花蝉：背景要能看见，只做虚化。
           底层铺全站同一套水墨晕染（stage 档，比社区页常驻那层深一档），

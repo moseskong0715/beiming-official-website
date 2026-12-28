@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Moon, Sun } from 'lucide-react'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { PublicNav } from '../../components/layout/PublicNav'
 import { WaterDropSidebar } from '../../components/layout/WaterDropSidebar'
@@ -12,6 +13,7 @@ import { EmptyState } from '../../components/feedback/EmptyState'
 import { TimeDisplay } from '../../components/data-display/TimeDisplay'
 import { useRequest } from '../../hooks/useRequest'
 import { useAuthStore } from '../../store/authStore'
+import { useLayoutStore } from '../../store/layoutStore'
 import * as pub from '../../api/modules/public'
 import { ROUTES } from '../../constants/routes'
 import { img } from '../../constants/images'
@@ -48,7 +50,7 @@ function ParallaxSection({
         backgroundAttachment: 'fixed',
       }}
     >
-      <div className="absolute inset-0 bg-ink-900/50" />
+      <div className="home-section-scrim absolute inset-0 bg-ink-900/50" />
       {/* 统一色温水墨微罩：柔化不同场景截图（青绿/灰棕）之间的色调反差，不压暗正文 */}
       <div
         aria-hidden="true"
@@ -114,11 +116,11 @@ function HeroSection() {
         backgroundAttachment: 'fixed',
       }}
     >
-      <div className="absolute inset-0 bg-gradient-to-b from-ink-900/70 via-ink-900/40 to-ink-900/70" />
+      <div className="home-hero-scrim absolute inset-0 bg-gradient-to-b from-ink-900/70 via-ink-900/40 to-ink-900/70" />
       {/* 中央再压一层：背景是灰瓦和深色木结构，金色副标题直接压上去会糊成一片（实测截图对比度不足）。 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="home-hero-glow pointer-events-none absolute inset-0"
         style={{ background: 'radial-gradient(ellipse 62% 52% at 50% 42%, rgba(8, 12, 18, .66), rgba(8, 12, 18, .30) 46%, transparent 76%)' }}
       />
       <div
@@ -135,7 +137,7 @@ function HeroSection() {
             现在改成：不加任何底形，用三层文字阴影把字从纹理里剥出来，
             只把已经存在的中央压暗椭圆稍微加浓、放宽过渡，让它自然成大面积的暗，
             看不出边界，也就没有「框」。 */}
-        <h1 className="font-calligraphy text-7xl md:text-9xl text-rice-50 tracking-[0.2em]">
+        <h1 className="home-hero-title font-calligraphy text-7xl md:text-9xl text-rice-50 tracking-[0.2em]">
           <span
             className="inline-block pl-[0.2em]"
             style={{
@@ -148,7 +150,7 @@ function HeroSection() {
           </span>
         </h1>
         <p
-          className="font-display font-medium text-ochre-ink text-xl md:text-2xl mt-6 tracking-widest"
+          className="home-hero-subtitle font-display font-medium text-ochre-ink text-xl md:text-2xl mt-6 tracking-widest"
           style={{ textShadow: '0 2px 14px rgba(0, 0, 0, .85)' }}
         >
           山水之间，自有江湖
@@ -469,6 +471,8 @@ export function HomePage() {
   const [authPage, setAuthPage] = useState<'login' | 'register'>('login')
   const openLogin = () => { setAuthPage('login'); setAuthOpen(true) }
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const theme = useLayoutStore((s) => s.theme)
+  const toggleTheme = useLayoutStore((s) => s.toggleTheme)
 
   return (
     <div className="bg-surface-dark">
@@ -492,7 +496,7 @@ export function HomePage() {
           <WaterDropSidebar />
         </>
       ) : (
-        <nav className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-6 bg-ink-900/70 backdrop-blur border-b border-ink-600/20">
+        <nav className="bm-nav-overlay fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-6 border-b">
           <Link to={ROUTES.HOME} className="font-display text-indigo text-lg tracking-wider">北冥</Link>
           <div className="flex items-center gap-4 text-xs font-body text-text-muted">
             <a href="#status" className="hover:text-indigo">状态</a>
@@ -500,7 +504,21 @@ export function HomePage() {
             <a href="#guides" className="hover:text-indigo">指南</a>
             <a href="#resources" className="hover:text-indigo">资源</a>
             <a href="#members" className="hover:text-indigo">成员</a>
-            <button onClick={openLogin} className="hover:text-ochre">登录</button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              aria-pressed={theme === 'light'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-ink/10 hover:text-text-primary transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ochre/60"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <button type="button" onClick={openLogin} className="hover:text-ochre">登录</button>
           </div>
         </nav>
       )}
