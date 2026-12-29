@@ -89,8 +89,35 @@ describe('HomePage 首页', () => {
     }))
     renderPage()
     await waitFor(() => expect(screen.getByTestId('home-scroll-story')).toBeInTheDocument())
-    expect(screen.getByText('把一格石头，搭成回家的路。')).toBeInTheDocument()
+    expect(screen.getByText('山水之间，自有江湖')).toBeInTheDocument()
     expect(pub.getHome).toHaveBeenCalledTimes(1)
+  })
+
+  it('首页绘卷首幕使用 Blockwing 构图所需的视觉层和定稿文案', async () => {
+    pub.getHome.mockImplementation(async () => ({
+      sections: [{
+        type: 'HERO',
+        story: {
+          schemaVersion: 1,
+          enabled: true,
+          edition: 'C',
+          titles: { A: '北冥', B: '入巷', C: '同渡', D: '阡陌', E: '夜行', F: '归舟', S: '补桥' },
+          entries: [],
+          encounters: [],
+        },
+      }],
+    }))
+
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('home-scroll-story')).toBeInTheDocument())
+
+    expect(screen.getByTestId('home-story-scene-A')).toHaveAttribute('data-art', 'landscape')
+    expect(screen.getByTestId('home-story-bridge')).toBeInTheDocument()
+    expect(screen.getByTestId('home-story-traveller')).toBeInTheDocument()
+    expect(screen.getByTestId('home-story-seal')).toBeInTheDocument()
+    expect(screen.getByText('山水之间，自有江湖')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '状态' })).toBeInTheDocument()
   })
 
   it('没有服务器地址时首屏给「查看服务器状态」而不是加入服务器', async () => {

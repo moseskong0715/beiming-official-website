@@ -532,13 +532,12 @@ export function HomePage() {
       {/* 首页不走 AppShell，跳过链接单独挂一份 */}
       <a href="#main-content" className="skip-link">跳到主内容</a>
 
-      {isAuthenticated ? (
+      {!story && isAuthenticated ? (
         <>
           <PublicNav sticky />
           <WaterDropSidebar />
         </>
-
-      ) : (
+      ) : !story ? (
         <nav className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-ink/10 bg-cotton-100/85 px-6 backdrop-blur-md">
           <Link to={ROUTES.HOME} className="flex items-center gap-2 font-display text-h4 text-ink">
             <span aria-hidden="true" className="pixel-seal-dot" />
@@ -561,7 +560,7 @@ export function HomePage() {
             </button>
           </div>
         </nav>
-      )}
+      ) : null}
 
       <AuthBook
         open={authOpen}
@@ -571,7 +570,7 @@ export function HomePage() {
       />
 
       <main id="main-content" tabIndex={-1} className="relative z-10">
-        {story ? <HomeStoryStage story={story} onCopyAddress={copyStoryAddress} address={serverData?.lines.find((item) => item.primary)?.address ?? serverData?.lines.find((item) => item.online)?.address ?? serverData?.lines[0]?.address} copied={copiedAddress} /> : <HeroSection data={serverData} />}
+        {story ? <HomeStoryStage story={story} onCopyAddress={copyStoryAddress} address={serverData?.lines.find((item) => item.primary)?.address ?? serverData?.lines.find((item) => item.online)?.address ?? serverData?.lines[0]?.address} copied={copiedAddress} onLogin={openLogin} isAuthenticated={isAuthenticated} /> : <HeroSection data={serverData} />}
         <div className="mx-auto max-w-6xl px-6">
           <div className="h-px w-full bg-[color:var(--guide-rule)]" />
         </div>
