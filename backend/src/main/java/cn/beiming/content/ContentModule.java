@@ -1872,6 +1872,7 @@ class ContentStore {
         requireReason(body);
         List<Map<String, Object>> sections = sections(body);
         if (sections.size() > 20) throw new ContentException(40001, HttpStatus.BAD_REQUEST, "validation failed");
+        validateHomeStories(sections);
         checkAudit();
         draftHome = new HomeConfig("home_draft_" + UUID.randomUUID(), 0, sections, map(body.get("seo")), null);
         Map<String, Object> result = mapOf("draft", adminHomeMap(draftHome), "published", publishedHome == null ? null : homeView(publishedHome));
@@ -1884,8 +1885,10 @@ class ContentStore {
     synchronized Map<String, Object> previewHome(Map<String, Object> body) {
         List<Map<String, Object>> sections = sections(body);
         if (sections.size() > 20) throw new ContentException(40001, HttpStatus.BAD_REQUEST, "validation failed");
+        validateHomeStories(sections);
         HomeConfig preview = new HomeConfig("preview", 0, sections, map(body.get("seo")), null);
         Map<String, Object> result = homeView(preview);
+        result.put("sections", previewSections(sections, true));
         result.put("createdPublishedVersion", false);
         return result;
     }
@@ -2586,6 +2589,9 @@ class ContentStore {
                 visibleItems.addAll(refs);
             }
             section.put("items", visibleItems);
+            if ("HERO".equals(type) && section.get("story") instanceof Map<?, ?> story) {
+                section.put("story", publicStoryView(story, false));
+            }
             section.put("degraded", degraded);
             section.put("degradeReason", degraded ? "REFERENCE_UNAVAILABLE" : null);
             if (degraded) reasons.add("REFERENCE_UNAVAILABLE");
@@ -2593,6 +2599,121 @@ class ContentStore {
         }
         return mapOf("homeConfigId", config.homeConfigId, "version", config.version, "sections", sections, "degraded", !reasons.isEmpty(), "degradeReasons", reasons,
                 "publishedAt", string(config.publishedAt == null ? now() : config.publishedAt), "seo", config.seo);
+    }
+
+    private List<Map<String, Object>> previewSections(List<Map<String, Object>> source, boolean includeAnswers) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Map<String, Object> raw : source) {
+            Map<String, Object> section = new LinkedHashMap<>(raw);
+            if ("HERO".equals(String.valueOf(section.get("type"))) && section.get("story") instanceof Map<?, ?> story) {
+                section.put("story", publicStoryView(story, includeAnswers));
+            }
+            result.add(section);
+        }
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> publicStoryView(Map<?, ?> raw, boolean includeAnswers) {
+        Map<String, Object> source = new LinkedHashMap<>();
+        raw.forEach((key, value) -> source.put(String.valueOf(key), value));
+        Map<String, Object> story = new LinkedHashMap<>();
+        for (String field : List.of("schemaVersion", "enabled", "edition", "titles", "entries")) {
+            if (source.containsKey(field)) story.put(field, source.get(field));
+        }
+        Object encountersRaw = source.get("encounters");
+        if (encountersRaw instanceof List<?> encounters) {
+            List<Map<String, Object>> encountersView = new ArrayList<>();
+            for (Object encounterRaw : encounters) {
+                if (!(encounterRaw instanceof Map<?, ?> encounterMap)) continue;
+                Map<String, Object> encounter = new LinkedHashMap<>();
+                for (String field : List.of("id", "mark", "title", "question", "wrongFeedback", "correctFeedback", "note", "seal", "routeKeys")) {
+                    if (encounterMap.containsKey(field)) encounter.put(field, encounterMap.get(field));
+                }
+                Object optionsRaw = encounterMap.get("options");
+                if (optionsRaw instanceof List<?> options) {
+                    encounter.put("options", options.stream().filter(Map.class::isInstance).map(optionRaw -> {
+                        Map<String, Object> option = new LinkedHashMap<>();
+                        ((Map<?, ?>) optionRaw).forEach((key, value) -> {
+                            String name = String.valueOf(key);
+                            if ("id".equals(name) || "label".equals(name) || (includeAnswers && "correct".equals(name))) option.put(name, value);
+                        });
+                        return option;
+                    }).toList());
+                }
+                encountersView.add(encounter);
+            }
+            story.put("encounters", encountersView);
+        }
+        return story;
+    }
+
+    private void validateHomeStories(List<Map<String, Object>> sections) {
+        for (Map<String, Object> section : sections) {
+            if (!"HERO".equals(String.valueOf(section.get("type")))) continue;
+            Object raw = section.get("story");
+            if (raw == null) continue;
+            Map<String, Object> story = map(raw);
+            if (Boolean.FALSE.equals(story.get("enabled"))) continue;
+            if (!Objects.equals(story.get("schemaVersion"), 1) || !textField(story.get("edition"))) invalidStory();
+            Map<String, Object> titles = map(story.get("titles"));
+            for (String key : List.of("A", "B", "C", "D", "E", "F", "S")) {
+                if (!textField(titles.get(key))) invalidStory();
+            }
+            Object rawEntries = story.get("entries");
+            if (!(rawEntries instanceof List<?>)) invalidStory();
+            List<?> entries = (List<?>) rawEntries;
+            if (entries.size() > 168) invalidStory();
+            Set<String> ids = new LinkedHashSet<>();
+            for (Object item : entries) {
+                Map<String, Object> entry = map(item);
+                String id = textValue(entry.get("id"));
+                String scene = textValue(entry.get("scene"));
+                String kind = textValue(entry.get("kind"));
+                if (id == null || !ids.add(id) || !Set.of("B", "C", "D", "E", "F", "S").contains(scene)
+                        || !Set.of("M", "N", "T", "L", "S").contains(kind)
+                        || ("S".equals(scene) && !"S".equals(kind))
+                        || !textField(entry.get("topic")) || !textField(entry.get("text"))
+                        || String.valueOf(entry.get("text")).length() > 80
+                        || !(entry.get("numbered") instanceof Boolean)) invalidStory();
+            }
+            Object rawEncounters = story.getOrDefault("encounters", List.of());
+            if (!(rawEncounters instanceof List<?>)) invalidStory();
+            List<?> encounters = (List<?>) rawEncounters;
+            if (encounters.size() > 8) invalidStory();
+            Set<String> encounterIds = new LinkedHashSet<>();
+            Set<String> marks = new LinkedHashSet<>();
+            for (Object item : encounters) {
+                Map<String, Object> encounter = map(item);
+                String id = textValue(encounter.get("id"));
+                String mark = textValue(encounter.get("mark"));
+                if (id == null || !encounterIds.add(id) || !Set.of("sun", "moon", "book").contains(mark) || !marks.add(mark)
+                        || !textField(encounter.get("title")) || !textField(encounter.get("question"))
+                        || !textField(encounter.get("wrongFeedback")) || !textField(encounter.get("correctFeedback"))
+                        || !textField(encounter.get("note")) || !textField(encounter.get("seal"))
+                        || !(encounter.get("routeKeys") instanceof List<?> routes) || routes.stream().anyMatch(route -> !textField(route))) invalidStory();
+                if (!(encounter.get("options") instanceof List<?> options) || options.size() < 2) invalidStory();
+                Set<String> optionIds = new LinkedHashSet<>();
+                for (Object optionRaw : (List<?>) encounter.get("options")) {
+                    Map<String, Object> option = map(optionRaw);
+                    String optionId = textValue(option.get("id"));
+                    if (optionId == null || !optionIds.add(optionId) || !textField(option.get("label")) || !(option.get("correct") instanceof Boolean)) invalidStory();
+                }
+            }
+        }
+    }
+
+    private void invalidStory() {
+        throw new ContentException(40001, HttpStatus.BAD_REQUEST, "validation failed");
+    }
+
+    private boolean textField(Object value) {
+        if (!(value instanceof String text) || text.isBlank() || text.matches(".*<[^>]*>|(?i)(javascript|data|vbscript):|https?://.*")) return false;
+        return true;
+    }
+
+    private String textValue(Object value) {
+        return value instanceof String text && !text.isBlank() ? text : null;
     }
 
     private Map<String, Object> adminHomeMap(HomeConfig config) {

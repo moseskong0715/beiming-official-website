@@ -533,6 +533,61 @@ abstract class BusinessCoreContentContractCases {
     }
 
     @Test
+    @DisplayName("CONTENT-HOME-STORY preserves a published scroll story and hides encounter answers publicly")
+    void homeStoryContract() throws Exception {
+        Map<String, Object> storyBody = storyHomeBody("home-story-idem-1");
+
+        JsonNode saved = performJson(put("/api/v1/content/admin/home")
+                .header("Authorization", bearer("admin-token")), storyBody, 200);
+        assertThat(saved.at("/data/draft/sections/0/story/schemaVersion").asInt()).isEqualTo(1);
+        assertThat(saved.at("/data/draft/sections/0/story/entries").size()).isEqualTo(5);
+
+        JsonNode preview = performJson(post("/api/v1/content/admin/home/preview")
+                .header("Authorization", bearer("helper-token")), storyBody, 200);
+        assertThat(preview.at("/data/sections/0/story/encounters/0/options/0/correct").asBoolean()).isTrue();
+        assertThat(preview.at("/data/createdPublishedVersion").asBoolean()).isFalse();
+
+        performJson(patch("/api/v1/content/admin/home/publish")
+                .header("Authorization", bearer("admin-token")), mapOf("reason", "publish scroll story"), 200);
+        JsonNode publicHome = performJson(get("/api/v1/content/home"), 200);
+        assertThat(publicHome.at("/data/sections/0/story/schemaVersion").asInt()).isEqualTo(1);
+        assertThat(publicHome.at("/data/sections/0/story/entries").size()).isEqualTo(5);
+        assertThat(publicHome.at("/data/sections/0/story/encounters/0/options/0/id").asText()).isEqualTo("sign");
+        assertThat(publicHome.at("/data/sections/0/story/encounters/0/options/0").has("correct")).isFalse();
+        assertThat(publicHome.toString()).doesNotContain("admin-only-story-note");
+
+        JsonNode replay = performJson(put("/api/v1/content/admin/home")
+                .header("Authorization", bearer("admin-token")), storyBody, 200);
+        assertThat(replay.at("/data/draft/homeConfigId").asText())
+                .isEqualTo(saved.at("/data/draft/homeConfigId").asText());
+    }
+
+    @Test
+    @DisplayName("CONTENT-HOME-STORY rejects duplicate ids, illegal scenes, and unsafe text")
+    void homeStoryValidationContract() throws Exception {
+        Map<String, Object> duplicateId = storyHomeBody(null);
+        Map<String, Object> section = new java.util.LinkedHashMap<>((Map<String, Object>) ((List<?>) duplicateId.get("sections")).get(0));
+        Map<String, Object> story = new java.util.LinkedHashMap<>((Map<String, Object>) section.get("story"));
+        List<Map<String, Object>> entries = new java.util.ArrayList<>((List<Map<String, Object>>) story.get("entries"));
+        entries.add(new java.util.LinkedHashMap<>(entries.get(0)));
+        story.put("entries", entries);
+        section.put("story", story);
+        duplicateId.put("sections", List.of(section));
+        performJson(put("/api/v1/content/admin/home").header("Authorization", bearer("admin-token")), duplicateId, 400, 40001);
+
+        Map<String, Object> unsafe = storyHomeBody(null);
+        Map<String, Object> unsafeSection = new java.util.LinkedHashMap<>((Map<String, Object>) ((List<?>) unsafe.get("sections")).get(0));
+        Map<String, Object> unsafeStory = new java.util.LinkedHashMap<>((Map<String, Object>) unsafeSection.get("story"));
+        List<Map<String, Object>> unsafeEntries = new java.util.ArrayList<>((List<Map<String, Object>>) unsafeStory.get("entries"));
+        unsafeEntries.set(0, new java.util.LinkedHashMap<>(unsafeEntries.get(0)));
+        unsafeEntries.get(0).put("text", "<script>alert(1)</script>");
+        unsafeStory.put("entries", unsafeEntries);
+        unsafeSection.put("story", unsafeStory);
+        unsafe.put("sections", List.of(unsafeSection));
+        performJson(post("/api/v1/content/admin/home/preview").header("Authorization", bearer("helper-token")), unsafe, 400, 40001);
+    }
+
+    @Test
     @DisplayName("CONTENT-CAT and CONTENT-TAG cover management, idempotency, conflicts, references, and archive")
     void categoryAndTagContract() throws Exception {
         JsonNode adminCategories = performJson(get("/api/v1/content/admin/categories").header("Authorization", bearer("helper-token")), 200);
@@ -763,6 +818,32 @@ abstract class BusinessCoreContentContractCases {
     private Map<String, Object> homeSection(String id, String type, String title) {
         return mapOf("sectionId", id, "type", type, "title", title, "subtitle", "Subtitle", "enabled", true, "sortOrder", 1,
                 "items", List.of(mapOf("contentId", store.contentIdBySlug("guide-article"))));
+    }
+
+    private Map<String, Object> storyHomeBody(String idempotencyKey) {
+        Map<String, Object> hero = homeSection("scroll-hero", "HERO", "北冥绘卷");
+        hero.put("story", mapOf(
+                "schemaVersion", 1,
+                "enabled", true,
+                "edition", "C",
+                "titles", mapOf("A", "北冥", "B", "入巷", "C", "同渡", "D", "阡陌", "E", "夜行", "F", "归舟", "S", "补桥"),
+                "entries", List.of(
+                        mapOf("id", "B01", "scene", "B", "kind", "M", "topic", "融雪", "text", "檐下怎么少了一层雪？方块光照达到12，雪层就会融。", "numbered", true),
+                        mapOf("id", "C01", "scene", "C", "kind", "N", "topic", "同渡", "text", "只记得同船人的游戏ID？在北冥成员名录里也能搜。", "numbered", false),
+                        mapOf("id", "D01", "scene", "D", "kind", "T", "topic", "阡陌", "text", "两家院墙各退一格，小巷就能并肩过了。", "numbered", false),
+                        mapOf("id", "E01", "scene", "E", "kind", "L", "topic", "夜行", "text", "半夜听见隔壁还在敲石头。", "numbered", false),
+                        mapOf("id", "F01", "scene", "F", "kind", "S", "topic", "补桥", "text", "桥通了，今晚只管坐船看月亮。", "numbered", false)
+                ),
+                "encounters", List.of(mapOf(
+                        "id", "sun-sign", "mark", "sun", "title", "指路印", "question", "朋友初来北冥，想在巷口写下去石桥的路。手里该拿什么？",
+                        "options", List.of(mapOf("id", "sign", "label", "告示牌", "correct", true), mapOf("id", "trapdoor", "label", "橡木活板门", "correct", false)),
+                        "wrongFeedback", "找一块能写字的木板。", "correctFeedback", "落款的地方，还够画一条小鱼。", "note", "告示牌能把路写给后来的人。",
+                        "seal", "指路", "routeKeys", List.of("GUIDES", "MAP"), "adminNote", "admin-only-story-note"
+                ))
+        ));
+        Map<String, Object> body = mapOf("sections", List.of(hero), "seo", seoPayload("/"), "reason", "home story");
+        if (idempotencyKey != null) body.put("idempotencyKey", idempotencyKey);
+        return body;
     }
 
     private Map<String, Object> categoryBody(String name, String slug, String idempotencyKey) {
