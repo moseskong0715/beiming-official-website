@@ -14,6 +14,14 @@
 
 ## 0. 当前状态（每次接手先看这节，别照抄文档里的 commit hash）
 
+### 2026-12-29 首页绘卷第一垂直切片
+
+- `feat/ui-ink-pixel-rebuild` 已完成并推送两个首页小步：`a1d8551` 定义 `HERO.story` 契约并加入 `storyConfig` 纯解析/稳定选句；`70b4b7d` 完成 content 保存、预览、发布、公开回读的 story 校验与互动答案字段隔离。
+- 后端契约新增 2 个 story 用例，直调 Maven classworlds 在 Java 21 下运行 `BusinessCoreContentApiContractTest`：17 tests / 0 fail / 0 err；Docker Desktop 已恢复，`beiming-backend`、`beiming-postgres`、`beiming-frontend` 均 healthy。Maven 普通脚本因本机 3.8.1 安装缺 `plexus-classworlds` 启动失败，测试用直调 classworlds 兜底命令。
+- 前端已接入可选 `HERO.story`：`HomeStoryStage.tsx` 提供六幕日/夜滚动叙事、稳定字幕、目录、减效、手记和真实状态地址 CTA；缺 story、关闭、坏响应或接口失败仍回退旧 Hero 与既有资料区。生产组件不引用 `.local-docs` 原型素材，也没有新增 npm 依赖。
+- 前端专项 `homeConfig`、`storyConfig`、`HomePage` 共 3 文件 / 14 tests 全绿；`npm run build` 通过 TypeScript、Vite、tokens、web-rules；本轮文件单独 ESLint 全绿。全仓 `npm run lint` 仍有基线遗留 265 errors / 20 warnings，本轮未扩散修复。
+- 当前工作树还有未提交的前端绘卷切片：`HomePage.tsx`、`HomePage.test.tsx`、`homeStory/HomeStoryStage.tsx`、`homeConfig.ts/.test.ts`、`storyConfig.test.ts`、`homeStory.css`。下一步先做浏览器六视口验收和真实容器前端联调，再按验收结果修正，不要直接宣布首页完成。
+
 **仓库** `github.com/original2225/beiming-official-website`（PUBLIC，PR 权限 2026-12-24 起对所有人开放）
 
 | 项 | 值 |

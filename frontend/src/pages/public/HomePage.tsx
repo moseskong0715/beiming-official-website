@@ -26,6 +26,9 @@ import * as pub from '../../api/modules/public'
 import { ROUTES } from '../../constants/routes'
 import type { ServerStatusSummary, ContentSummary, GuideSummary, ResourceSummary, MemberSummary, ActivitySummary, ChangelogSummary } from '../../types/domain'
 import type { PageResult } from '../../types/api'
+import { useMemo } from 'react'
+import { HomeStoryStage } from './homeStory/HomeStoryStage'
+import { readHomeStory } from './homeStory/homeConfig'
 
 // ═══════════════════════════════════════════════
 // 纸墨区块通用小件
@@ -78,11 +81,8 @@ function PaperSection({ id, children }: { id?: string; children: React.ReactNode
 // Hero 首屏 —— 「北冥」几何居中
 // ═══════════════════════════════════════════════
 
-function HeroSection() {
-  const { data, run } = useRequest<ServerStatusSummary>()
+function HeroSection({ data }: { data: ServerStatusSummary | null }) {
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => { run(() => pub.getServerOverview()) }, [run])
 
   const lines = data?.lines ?? []
   /**
@@ -203,10 +203,7 @@ function HeroSection() {
 // 服务器状态 —— 纸卡 + 像素方格容量点缀
 // ═══════════════════════════════════════════════
 
-function StatusBlock() {
-  const { data, loading, run } = useRequest<ServerStatusSummary>()
-
-  useEffect(() => { run(() => pub.getServerOverview()) }, [run])
+function StatusBlock({ data }: { data: ServerStatusSummary | null }) {
 
   // 像素为辅：20 格小方格按比例点亮，表示在线占比（文字给精确人数，不用方格冒充人数）
   const ratio = data?.online && data.maxPlayers > 0
@@ -224,7 +221,7 @@ function StatusBlock() {
         moreLabel="状态详情"
       />
       <div className="cotton-panel p-6 sm:p-8">
-        {loading && <LoadingState />}
+        {!data && <LoadingState />}
         {data && (
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-6">
@@ -501,6 +498,27 @@ export function HomePage() {
   const [authPage, setAuthPage] = useState<'login' | 'register'>('login')
   const openLogin = () => { setAuthPage('login'); setAuthOpen(true) }
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const { data: homeData, run: loadHome } = useRequest<unknown>()
+  const { data: serverData, run: loadServer } = useRequest<ServerStatusSummary>()
+  const [copiedAddress, setCopiedAddress] = useState(false)
+
+  useEffect(() => {
+    loadHome(() => pub.getHome())
+    loadServer(() => pub.getServerOverview())
+  }, [loadHome, loadServer])
+
+  const story = useMemo(() => readHomeStory(homeData), [homeData])
+  const copyStoryAddress = async () => {
+    const line = serverData?.lines.find((item) => item.primary) ?? serverData?.lines.find((item) => item.online) ?? serverData?.lines[0]
+    if (!line?.address) return
+    try {
+      await navigator.clipboard.writeText(line.address)
+      setCopiedAddress(true)
+      window.setTimeout(() => setCopiedAddress(false), 1800)
+    } catch {
+      window.prompt('复制服务器地址', line.address)
+    }
+  }
 
   return (
     <div className="paper-light relative min-h-screen bg-[#F1F0EB] text-text-primary">
@@ -549,11 +567,11 @@ export function HomePage() {
       />
 
       <main id="main-content" tabIndex={-1} className="relative z-10">
-        <HeroSection />
+        {story ? <HomeStoryStage story={story} onCopyAddress={copyStoryAddress} address={serverData?.lines.find((item) => item.primary)?.address ?? serverData?.lines.find((item) => item.online)?.address ?? serverData?.lines[0]?.address} copied={copiedAddress} /> : <HeroSection data={serverData} />}
         <div className="mx-auto max-w-6xl px-6">
           <div className="h-px w-full bg-[color:var(--guide-rule)]" />
         </div>
-        <StatusBlock />
+        <StatusBlock data={serverData} />
         <AnnounceBlock />
         <GuidesResourcesBlock />
         <MembersBlock />

@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom'
 const emptyPage = { items: [], page: 1, pageSize: 10, total: 0 }
 
 const pub = {
+  getHome: vi.fn<() => Promise<unknown>>(async () => ({ sections: [] })),
   getServerOverview: vi.fn(async () => ({
     online: false,
     playerCount: 0,
@@ -20,14 +21,15 @@ const pub = {
     motd: '',
     lines: [] as { address: string; online: boolean }[],
   })),
-  getContentItems: vi.fn(async (_p?: unknown) => emptyPage),
-  getGuides: vi.fn(async (_p?: unknown) => emptyPage),
-  getResources: vi.fn(async (_p?: unknown) => emptyPage),
-  getMembers: vi.fn(async (_p?: unknown) => emptyPage),
-  getActivities: vi.fn(async (_p?: unknown) => emptyPage),
-  getChangelogReleases: vi.fn(async (_p?: unknown) => emptyPage),
+  getContentItems: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
+  getGuides: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
+  getResources: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
+  getMembers: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
+  getActivities: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
+  getChangelogReleases: vi.fn(async (params?: unknown) => { void params; return emptyPage }),
 }
 vi.mock('../../api/modules/public', () => ({
+  getHome: () => pub.getHome(),
   getServerOverview: () => pub.getServerOverview(),
   getContentItems: (p?: unknown) => pub.getContentItems(p),
   getGuides: (p?: unknown) => pub.getGuides(p),
@@ -53,6 +55,7 @@ describe('HomePage 首页', () => {
     cleanup()
     useAuthStore.setState({ user: null, token: null, isAuthenticated: false })
     Object.values(pub).forEach((fn) => fn.mockClear())
+    pub.getHome.mockImplementation(async () => ({ sections: [] }))
     pub.getServerOverview.mockImplementation(async () => ({
       online: false, playerCount: 0, maxPlayers: 20, version: '', motd: '', lines: [],
     }))
@@ -68,6 +71,26 @@ describe('HomePage 首页', () => {
     renderPage()
     expect(screen.getByText('山水之间，自有江湖')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument()
+  })
+
+  it('首页会读取已发布 HERO 绘卷，并将字幕交给绘卷展示层', async () => {
+    pub.getHome.mockImplementation(async () => ({
+      sections: [{
+        type: 'HERO',
+        story: {
+          schemaVersion: 1,
+          enabled: true,
+          edition: 'C',
+          titles: { A: '北冥', B: '入巷', C: '同渡', D: '阡陌', E: '夜行', F: '归舟', S: '补桥' },
+          entries: [{ id: 'B01', scene: 'B', kind: 'M', topic: '融雪', text: '方块光照达到12，雪层就会融。', numbered: true }],
+          encounters: [],
+        },
+      }],
+    }))
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('home-scroll-story')).toBeInTheDocument())
+    expect(screen.getByText('把一格石头，搭成回家的路。')).toBeInTheDocument()
+    expect(pub.getHome).toHaveBeenCalledTimes(1)
   })
 
   it('没有服务器地址时首屏给「查看服务器状态」而不是加入服务器', async () => {

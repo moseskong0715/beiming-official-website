@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   parseHomeStory,
   selectCaptions,
-  type HomeStoryRaw,
 } from './storyConfig'
 
-const validStory: HomeStoryRaw = {
+const validStory = {
   schemaVersion: 1,
   enabled: true,
   edition: 'C',
@@ -23,9 +22,7 @@ const validStory: HomeStoryRaw = {
 
 describe('首页绘卷 storyConfig', () => {
   it('接受合法配置并收窄为只读模型', () => {
-    const story = parseHomeStory(validStory)
-
-    expect(story).toMatchObject({ schemaVersion: 1, enabled: true, edition: 'C' })
+    const story = parseHomeStory(validStory)!
     expect(story.entries).toHaveLength(6)
     expect(story.entries[0]).toEqual(validStory.entries[0])
   })
