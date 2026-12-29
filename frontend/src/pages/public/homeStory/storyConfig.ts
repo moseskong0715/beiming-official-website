@@ -55,7 +55,7 @@ export type HomeStoryEntry = {
 export type HomeStoryEncounterOption = {
   id: string
   label: string
-  correct: boolean
+  correct?: boolean
 }
 
 export type HomeStoryEncounter = {
@@ -167,9 +167,14 @@ function parseEncounters(value: unknown): HomeStoryEncounter[] | null {
     for (const rawOption of encounter.options) {
       if (!isRecord(rawOption)) return null
       const option = rawOption as HomeStoryEncounterOptionRaw
-      if (!text(option.id) || optionIds.has(option.id) || !text(option.label) || typeof option.correct !== 'boolean') return null
+      if (!text(option.id) || optionIds.has(option.id) || !text(option.label) ||
+        (option.correct !== undefined && typeof option.correct !== 'boolean')) return null
       optionIds.add(option.id)
-      options.push({ id: option.id.trim(), label: option.label.trim(), correct: option.correct })
+      options.push({
+        id: option.id.trim(),
+        label: option.label.trim(),
+        ...(typeof option.correct === 'boolean' ? { correct: option.correct } : {}),
+      })
     }
 
     ids.add(encounter.id)

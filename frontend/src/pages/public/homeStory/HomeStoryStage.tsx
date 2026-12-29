@@ -44,6 +44,7 @@ export function HomeStoryStage({ story, onCopyAddress, address, copied = false }
   const [selected] = useState<SelectedCaptions>(() => selectCaptions(story, seedFor(story)))
   const [encounterOpen, setEncounterOpen] = useState(false)
   const [encounterResult, setEncounterResult] = useState<boolean | null>(null)
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null)
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -84,7 +85,7 @@ export function HomeStoryStage({ story, onCopyAddress, address, copied = false }
         <nav>{visibleScenes.map((scene, index) => <button key={scene.key} onClick={() => go(index)} aria-current={active === index}>{scene.title}</button>)}</nav>
         <div className="bm-tools">
           <button onClick={() => setReduced((value) => !value)} aria-pressed={reduced}>{reduced ? '恢复动效' : '减少动效'}</button>
-          {encounter && <button onClick={() => { setEncounterResult(null); setEncounterOpen(true) }}>手记</button>}
+          {encounter && <button onClick={() => { setEncounterResult(null); setSelectedOptionId(null); setEncounterOpen(true) }}>手记</button>}
         </div>
       </div>
       <div className="bm-track" ref={stageRef} style={{ height: `${visibleScenes.length * 116}svh` }}>
@@ -118,8 +119,17 @@ export function HomeStoryStage({ story, onCopyAddress, address, copied = false }
             <p className="bm-kicker">北冥手记 / {encounter.mark}</p>
             <h2 id="home-story-note-title">{encounter.title}</h2>
             <p>{encounter.question}</p>
-            {encounterResult === null ? (
-              <div className="bm-note-options">{encounter.options.map((option) => <button key={option.id} onClick={() => setEncounterResult(option.correct)}>{option.label}</button>)}</div>
+            {encounterResult === null && selectedOptionId === null ? (
+              <div className="bm-note-options">{encounter.options.map((option) => <button key={option.id} onClick={() => {
+                setSelectedOptionId(option.id)
+                if (typeof option.correct === 'boolean') setEncounterResult(option.correct)
+              }}>{option.label}</button>)}</div>
+            ) : encounterResult === null ? (
+              <div className="bm-note-result" aria-live="polite">
+                <p>这一步已经记下了。</p>
+                <p className="bm-note-note">答案留在北冥手记里，沿着这一幕继续走吧。</p>
+                <button className="bm-note-retry" onClick={() => setSelectedOptionId(null)}>重新选择</button>
+              </div>
             ) : (
               <div className="bm-note-result" aria-live="polite">
                 <p>{encounterResult ? encounter.correctFeedback : encounter.wrongFeedback}</p>

@@ -507,7 +507,11 @@ export function HomePage() {
     loadServer(() => pub.getServerOverview())
   }, [loadHome, loadServer])
 
-  const story = useMemo(() => readHomeStory(homeData), [homeData])
+  const story = useMemo(() => {
+    if (!homeData || typeof homeData !== 'object') return null
+    const envelope = homeData as { data?: unknown }
+    return readHomeStory(envelope.data ?? homeData)
+  }, [homeData])
   const copyStoryAddress = async () => {
     const line = serverData?.lines.find((item) => item.primary) ?? serverData?.lines.find((item) => item.online) ?? serverData?.lines[0]
     if (!line?.address) return

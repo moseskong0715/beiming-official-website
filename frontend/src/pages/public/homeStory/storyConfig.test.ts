@@ -54,4 +54,24 @@ describe('首页绘卷 storyConfig', () => {
     expect(first.S).toHaveLength(1)
     expect(new Set(samples.map((selection) => selection.B[0]?.id))).toEqual(new Set(['B01', 'B02']))
   })
+
+  it('接受公开响应中已隔离正确答案的 encounter 选项', () => {
+    const publicStory = {
+      ...validStory,
+      encounters: [{
+        id: 'sun-sign',
+        mark: 'sun',
+        title: '指路印',
+        question: '手里该拿什么？',
+        options: [{ id: 'sign', label: '告示牌' }, { id: 'trapdoor', label: '橡木活板门' }],
+        wrongFeedback: '再想想。',
+        correctFeedback: '答对了。',
+        note: '把路写给后来的人。',
+        seal: '指路',
+        routeKeys: ['GUIDES'],
+      }],
+    }
+
+    expect(parseHomeStory(publicStory)?.encounters[0]?.options).toEqual(publicStory.encounters[0].options)
+  })
 })

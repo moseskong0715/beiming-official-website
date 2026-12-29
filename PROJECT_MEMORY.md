@@ -22,6 +22,13 @@
 - 前端专项 `homeConfig`、`storyConfig`、`HomePage` 共 3 文件 / 14 tests 全绿；`npm run build` 通过 TypeScript、Vite、tokens、web-rules；本轮文件单独 ESLint 全绿。全仓 `npm run lint` 仍有基线遗留 265 errors / 20 warnings，本轮未扩散修复。
 - 当前工作树还有未提交的前端绘卷切片：`HomePage.tsx`、`HomePage.test.tsx`、`homeStory/HomeStoryStage.tsx`、`homeConfig.ts/.test.ts`、`storyConfig.test.ts`、`homeStory.css`。下一步先做浏览器六视口验收和真实容器前端联调，再按验收结果修正，不要直接宣布首页完成。
 
+### 2026-12-29 容器联调修复
+
+- 真实容器原先一直显示旧 Hero 有两个独立原因。前端静态镜像没有自动热更新，已用 `npm run build`、`docker compose build frontend`、`docker compose up -d --force-recreate frontend` 换成新产物；后端也重新打包重建，避免旧 jar 继续运行。
+- 后端初始公开首页是 `version=0`、`NO_PUBLISHED_HOME_CONFIG`，真实 OWNER 登录后已通过浏览器会话保存并发布 `home_pub_8ed3a4dc-542f-451f-86a7-ab766bfbb023`、版本 2。公开接口实测 `sections=1`、`heroStory=true`、`degraded=false`，互动选项的 `correct` 已被公开视图移除。
+- 真实浏览器首轮仍显示旧 Hero，原因是 `frontend/src/api/modules/public.ts:getHome()` 已经由 client 解包 `{code,message,data}`，`HomePage` 却把返回的 data 再当 envelope，`readHomeStory()` 永远读不到 `sections`。已修为兼容已解包数据与 envelope，并补公开答案缺失时的 parser 测试。最终浏览器实测 `[data-testid=home-scroll-story]` 存在，页面正文含 `北冥 / 入巷 / 同渡 / 阡陌 / 减少动效 / 手记 / 把一格石头，搭成回家的路。`，控制台无错误。
+- 前端专项最终为 3 文件 / 15 tests 全绿，生产构建、tokens、web-rules 通过。最终前端容器健康，运行 bundle 为 `index-HPVJFLdK.js`。当前仍有 4 个未提交前端修复文件：`HomePage.tsx`、`HomeStoryStage.tsx`、`storyConfig.ts`、`storyConfig.test.ts`，下一步应提交并推送，再做六视口浏览器验收。
+
 **仓库** `github.com/original2225/beiming-official-website`（PUBLIC，PR 权限 2026-12-24 起对所有人开放）
 
 | 项 | 值 |
