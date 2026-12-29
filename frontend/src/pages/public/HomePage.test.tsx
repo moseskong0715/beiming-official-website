@@ -112,9 +112,10 @@ describe('HomePage 首页', () => {
     await waitFor(() => expect(screen.getByTestId('home-scroll-story')).toBeInTheDocument())
 
     expect(screen.getByTestId('home-story-scene-A')).toHaveAttribute('data-art', 'landscape')
-    expect(screen.getByTestId('home-story-bridge')).toBeInTheDocument()
-    expect(screen.getByTestId('home-story-traveller')).toBeInTheDocument()
-    expect(screen.getByTestId('home-story-seal')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '北' })).toHaveAttribute('src', expect.stringContaining('A0'))
+    expect(screen.getByRole('img', { name: '冥' })).toHaveAttribute('src', expect.stringContaining('A1'))
+    expect(screen.getByRole('button', { name: /方(日|月)，翻开(白日|夜间)手记/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '目录' })).toBeInTheDocument()
     expect(screen.getByText('山水之间，自有江湖')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '状态' })).toBeInTheDocument()
