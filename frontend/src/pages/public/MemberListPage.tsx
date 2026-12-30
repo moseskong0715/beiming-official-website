@@ -122,7 +122,7 @@ export function MemberListPage() {
   return (
     <PageLayout variant="public">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-2">
-        <h1 className="font-display text-2xl text-indigo flex items-center gap-2">
+        <h1 className="font-display text-h3 text-indigo flex items-center gap-2">
           <Seal text="成" />
           社区成员
         </h1>
@@ -187,8 +187,7 @@ export function MemberListPage() {
             onChange={(e) => setDraft(e.target.value)}
             placeholder="搜索成员名或游戏 ID"
             aria-label="搜索成员"
-            className="bg-surface border border-rim text-text-primary px-3 py-1.5 text-sm w-56
-              placeholder:text-text-muted focus:border-indigo outline-none"
+            className="cotton-input px-3 py-1.5 text-body w-56"
           />
           <button type="submit" className="btn-ink text-xs px-3 py-1.5 flex items-center gap-1">
             <Search size={13} />
@@ -268,7 +267,7 @@ export function MemberListPage() {
                   navigate(memberPath(member.memberId))
                 }
               }}
-              className="panel-ink p-4 flex gap-3 items-start cursor-pointer transition-colors hover:border-ochre/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ochre"
+              className="cotton-panel cotton-panel-hover flex gap-3 items-start cursor-pointer p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo"
             >
               <MemberAvatar member={member} />
               <div className="min-w-0 flex-1">

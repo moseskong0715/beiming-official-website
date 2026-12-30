@@ -131,7 +131,7 @@ export function AnnouncementListPage() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-text-muted">ANNOUNCEMENTS</p>
-          <h1 className="mt-2 flex items-center gap-2 font-display text-2xl text-indigo">
+          <h1 className="mt-2 flex items-center gap-2 font-display text-h3 text-indigo">
             <Seal text="公" />
             公告
           </h1>
@@ -184,7 +184,7 @@ export function AnnouncementListPage() {
                   <TransitionLink
                     to={`${ROUTES.ANNOUNCEMENTS}/${item.contentId}`}
                     state={{ title: item.title }}
-                    className="group block panel-ink p-5 transition-colors hover:border-indigo"
+                    className="group cotton-panel cotton-panel-hover block p-card"
                   >
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       {category && <span className="text-xs text-ochre">{category}</span>}

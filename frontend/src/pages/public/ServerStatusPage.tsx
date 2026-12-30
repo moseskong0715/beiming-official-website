@@ -85,13 +85,13 @@ function formatUptime(seconds?: number): string {
 }
 
 function StatusDot({ tone }: { tone: string }) {
-  return <span className={`inline-block w-2.5 h-2.5 rounded-full ${tone}`} aria-hidden="true" />
+  return <span className={`inline-block w-2.5 h-2.5 ${tone}`} aria-hidden="true" />
 }
 
 function InstanceCard({ instance }: { instance: ServerInstanceSummary }) {
   const offline = instance.status === 'OFFLINE'
   return (
-    <div className="panel-ink p-4">
+    <div className="cotton-panel p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="font-display text-base text-text-primary">{instance.name}</p>
         <span className={`text-[10px] px-1.5 py-0.5 border border-rim ${offline ? 'text-cinnabar' : 'text-jade'}`}>
@@ -183,7 +183,7 @@ export function ServerStatusPage() {
 
   return (
     <PageLayout variant="public">
-      <h1 className="font-display text-2xl text-indigo mb-2 flex items-center gap-2">
+      <h1 className="font-display text-h3 text-indigo mb-2 flex items-center gap-2">
         <Seal text="态" />
         服务器状态
       </h1>
@@ -204,7 +204,7 @@ export function ServerStatusPage() {
 
       {!loading && !error && data && (
         <>
-          <section className="panel-ink p-5 mb-6" aria-label="总体状态">
+          <section className="cotton-panel p-card mb-8" aria-label="总体状态">
             <div className="flex items-center gap-3 flex-wrap">
               <StatusDot tone={meta.dot} />
               <p className={`font-display text-xl ${meta.tone}`}>{meta.label}</p>
@@ -234,23 +234,23 @@ export function ServerStatusPage() {
 
           {(data.playerCount > 0 || data.maxPlayers > 0) && (
             <section className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-              <div className="panel-ink p-3">
+              <div className="cotton-panel p-4">
                 <p className="text-[11px] text-text-muted">在线玩家</p>
                 <p className="font-display text-lg text-text-primary">
                   {data.playerCount}/{data.maxPlayers}
                 </p>
               </div>
-              <div className="panel-ink p-3">
+              <div className="cotton-panel p-4">
                 <p className="text-[11px] text-text-muted">延迟</p>
                 <p className="font-display text-lg text-text-primary">
                   {data.latencyMs != null ? `${data.latencyMs} ms` : '—'}
                 </p>
               </div>
-              <div className="panel-ink p-3">
+              <div className="cotton-panel p-4">
                 <p className="text-[11px] text-text-muted">运行时长</p>
                 <p className="font-display text-lg text-text-primary">{formatUptime(data.uptimeSeconds)}</p>
               </div>
-              <div className="panel-ink p-3">
+              <div className="cotton-panel p-4">
                 <p className="text-[11px] text-text-muted">历史峰值</p>
                 <p className="font-display text-lg text-text-primary">{data.peakOnlinePlayers || 0}</p>
               </div>
@@ -262,7 +262,7 @@ export function ServerStatusPage() {
               <h2 className="font-display text-lg text-cinnabar mb-3">进行中的故障</h2>
               <ul className="space-y-2">
                 {data.openOutages.map((outage) => (
-                  <li key={outage.outageId} className="panel-ink p-4">
+                  <li key={outage.outageId} className="cotton-panel p-4">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs px-1.5 py-0.5 border border-cinnabar/50 text-cinnabar">
                         {SEVERITY_LABEL[outage.severity] ?? outage.severity}
@@ -283,7 +283,7 @@ export function ServerStatusPage() {
 
           {hasInstances ? (
             <section className="mb-6">
-              <h2 className="font-display text-lg text-ochre mb-3">实例</h2>
+              <h2 className="font-display text-h4 text-indigo mb-3">实例</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {data.instances.map((instance) => (
                   <InstanceCard key={instance.instanceId} instance={instance} />
@@ -292,7 +292,7 @@ export function ServerStatusPage() {
             </section>
           ) : (
             <section className="mb-6">
-              <h2 className="font-display text-lg text-ochre mb-3">实例</h2>
+              <h2 className="font-display text-h4 text-indigo mb-3">实例</h2>
               <EmptyState
                 title="还没有配置服务器实例"
                 text="管理员在后台添加实例与采集来源后，这里会显示各服的在线人数、版本与延迟。"
@@ -301,7 +301,7 @@ export function ServerStatusPage() {
           )}
 
           <section className="mb-6">
-            <h2 className="font-display text-lg text-ochre mb-3">线路</h2>
+            <h2 className="font-display text-h4 text-indigo mb-3">线路</h2>
             {hasLines ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -383,7 +383,7 @@ export function ServerStatusPage() {
                       const severity = outage.severity
                       const status = outage.status
                       return (
-                        <li key={outage.outageId || index} className="panel-ink p-3">
+                        <li key={outage.outageId || index} className="cotton-panel p-4">
                           <div className="flex flex-wrap items-baseline gap-2">
                             <span
                               className={`border px-1.5 py-0.5 text-[10.5px] ${

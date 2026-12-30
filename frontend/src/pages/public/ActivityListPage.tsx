@@ -97,7 +97,7 @@ export function ActivityListPage() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-text-muted">EVENTS</p>
-          <h1 className="mt-2 flex items-center gap-2 font-display text-2xl text-indigo">
+          <h1 className="mt-2 flex items-center gap-2 font-display text-h3 text-indigo">
             <Seal text="动" />
             活动
           </h1>
@@ -155,9 +155,7 @@ export function ActivityListPage() {
             <button
               key={option.value || 'all'}
               type="button"
-              className={`border px-3 py-1.5 text-xs transition-colors ${
-                type === option.value ? 'border-indigo bg-indigo/10 text-indigo' : 'border-rim text-text-muted hover:border-indigo'
-              }`}
+              className={`chip-ink ${type === option.value ? 'chip-ink-active' : ''}`}
               onClick={() => { setType(option.value); reset() }}
             >
               {option.label}
@@ -211,7 +209,7 @@ export function ActivityListPage() {
               const range = formatRange(activity.startAt, activity.endAt)
               return (
                 <RevealOnScroll as="li" key={activity.activityId} delay={(i % 6) * 60}>
-                  <Link to={`${ROUTES.ACTIVITIES}/${activity.activityId}`} className="group block panel-ink p-5 transition-colors hover:border-indigo">
+                  <Link to={`${ROUTES.ACTIVITIES}/${activity.activityId}`} className="group cotton-panel cotton-panel-hover block p-card">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <h2 className="font-display text-lg text-text-primary transition-colors group-hover:text-indigo">{activity.title}</h2>
                       <span className="text-xs text-text-muted">{activityStatusLabel(activity.status)}</span>

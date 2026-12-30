@@ -419,7 +419,7 @@ export function GuideListPage() {
 
         <div className="relative">
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
-            <h1 className="flex items-center gap-2 font-display text-2xl text-indigo">
+            <h1 className="flex items-center gap-2 font-display text-h3 text-indigo">
               <Seal text="指" />
               指南中心
             </h1>
@@ -479,7 +479,7 @@ export function GuideListPage() {
               onChange={(event) => setDraft(event.target.value)}
               placeholder="搜索标题、正文或标签"
               aria-label="搜索指南"
-              className="guide-search w-full border border-rim bg-transparent py-1.5 pl-8 pr-8 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-indigo"
+              className="guide-search cotton-input w-full py-1.5 pl-8 pr-8 text-body"
             />
             {draft && (
               <button
@@ -582,7 +582,7 @@ export function GuideListPage() {
                             return <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
                           })()}
                           <span className="flex-1 truncate">{categoryLabel(group.name)}</span>
-                          <span className="shrink-0 text-[10px] tabular-nums text-text-muted">
+                          <span className="shrink-0 text-xs tabular-nums text-text-secondary/80">
                             {group.items.length}
                           </span>
                         </button>
@@ -608,7 +608,7 @@ export function GuideListPage() {
                                         2.{node.seg}
                                       </span>
                                       <span className="flex-1 truncate">{node.label}</span>
-                                      <span className="shrink-0 text-[10px] tabular-nums text-text-muted">
+                                      <span className="shrink-0 text-xs tabular-nums text-text-secondary/80">
                                         {node.items.length}
                                       </span>
                                     </button>
@@ -622,7 +622,7 @@ export function GuideListPage() {
                                               onNavigate={() => rememberNav(item.guideId)}
                                               className="flex items-baseline gap-1.5 py-1.5 text-[13.5px] leading-snug text-text-secondary transition-colors hover:text-indigo"
                                             >
-                                              <span className="shrink-0 text-[10px] tabular-nums text-text-muted">
+                                              <span className="shrink-0 text-xs tabular-nums text-text-secondary/80">
                                                 {rank.join('.')}
                                               </span>
                                               <span className="line-clamp-2">{stripGuideMarks(item.title)}</span>
@@ -674,13 +674,13 @@ export function GuideListPage() {
                     if (node) sectionRefs.current.set(group.name, node)
                     else sectionRefs.current.delete(group.name)
                   }}
-                  className="panel-ink overflow-hidden scroll-mt-24 px-5 py-6 sm:px-7"
+                  className="cotton-panel overflow-hidden scroll-mt-24 px-4 py-6 sm:px-8"
                 >
                   {/* 章节头：图标块 + 章名 + 一句说明。
                       2026-12-09 花蝉说指南「单调」——原来只有一枚浅赭色大数字，
                       四章并排看下来没有辨识度；补一枚章节图标和一句它是干什么的。
                       章与章之间拉到 56px，翻章时视线有停顿。 */}
-                  <div className="-mx-5 -mt-6 mb-5 flex items-start gap-3.5 border-b border-[color:var(--guide-rule)] bg-ochre/[0.055] px-5 py-4 sm:-mx-7 sm:px-7">
+                  <div className="-mx-4 -mt-6 mb-5 flex items-start gap-3.5 border-b border-[color:var(--guide-rule)] bg-ochre/[0.055] px-4 py-4 sm:-mx-8 sm:px-8">
                     {(() => {
                       const Icon = chapterIcon(group.name)
                       return (
@@ -739,7 +739,7 @@ export function GuideListPage() {
                         to={ROUTES.GUIDE_DETAIL.replace(':id', g.guideId)}
                         state={{ title: g.title }}
                         onNavigate={() => rememberNav(g.guideId)}
-                        className={`group block min-h-[5.75rem] border-b border-[color:var(--guide-rule)] px-1 py-4 transition-colors hover:bg-ink/[0.03] ${
+                        className={`group flex min-h-[5.75rem] flex-col justify-center border-b border-[color:var(--guide-rule)] px-1 py-4 transition-colors hover:bg-ink/[0.03] ${
                           isLead ? 'border-t-0' : ''
                         }`}
                       >

@@ -278,7 +278,7 @@ export function ChangelogDetailPage() {
         {data && (
           <>
             <header>
-              <h1 className="flex flex-wrap items-center gap-2 font-display text-2xl leading-snug text-indigo">
+              <h1 className="flex flex-wrap items-center gap-2 font-display text-h3 leading-snug text-indigo">
                 <Seal text="版" />
                 {data.versionName && <span className="text-ochre">{data.versionName}</span>}
                 {data.title}
@@ -335,7 +335,7 @@ export function ChangelogDetailPage() {
                     {!!group.items?.length && (
                       <ul className="mt-3 space-y-2">
                         {group.items.map((item, itemIndex) => (
-                          <li key={item.title ?? itemIndex} className="rounded-lg border border-rim p-3">
+                          <li key={item.title ?? itemIndex} className="cotton-panel p-4">
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                               <span className="text-sm text-text-primary">{item.title}</span>
                               {item.component && <span className="text-xs text-text-muted">[{item.component}]</span>}

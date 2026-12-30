@@ -290,7 +290,7 @@ export function GuideDetailPage() {
             <div className="mb-2 flex items-start justify-between gap-4">
               <h1
                 style={{ viewTransitionName: `guide-title-${id ?? 'unknown'}` }}
-                className="min-w-0 font-display text-2xl leading-snug text-indigo"
+                className="min-w-0 font-display text-h3 leading-snug text-indigo"
               >
                 {stripGuideMarks(initialTitle ?? data?.title ?? '')}
               </h1>

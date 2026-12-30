@@ -51,8 +51,30 @@ const STAFF_PREFIXES = ['/admin', '/ops']
  */
 const LIBRARY_PREFIXES = ['/resources', '/materials', '/drive']
 
+/**
+ * 未登录也可读、且已完成本白棉宣视觉适配的公开内容页前缀（花蝉 2026-12-27 批准）。
+ * 未登录访问这些路径时同样挂 `paper-light`（浅棉宣 + 浅纸顶栏 + 淡墨晕染底）。
+ * 刻意不放社区、资源详情、库壳三页等尚未统一视觉的路径，防止「浅底白字」半染事故；
+ * `/admin`、`/ops` 由 staff 分支拦截，永不进入。
+ */
+const PUBLIC_PAPER_PREFIXES = [
+  '/search',
+  '/announcements',
+  '/guides',
+  '/status',
+  '/members',
+  '/map',
+  '/activities',
+  '/calendar',
+  '/changelog',
+]
+
 function isStaffPath(pathname: string) {
   return STAFF_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+}
+
+function isPublicPaperPath(pathname: string) {
+  return PUBLIC_PAPER_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 
 function isLibraryPath(pathname: string) {
@@ -113,9 +135,11 @@ export function AppShell({ pathname, children }: { pathname: string; children: R
    * 为什么后台（/admin /ops）仍然保持深色：那是运维界面，密排表格和高亮状态色
    * 在深底上对比更好，且 AdminSidebar 自成一套。要统一时单独一轮改，别顺手。
    *
-   * 未登录时仍用深色 —— 首页那屏是整页视差视觉，浅色会塌掉。
+   * 2026-12-27 更新：花蝉批准「首页 + 玩家可见公开页 + 登录后个人/社区页统一浅宣纸水墨」，
+   * 第二批已完成适配的公开内容页（`PUBLIC_PAPER_PREFIXES`）无论是否登录都用浅宣纸；
+   * 尚未适配的公开路径未登录时保持原样，等后续批次逐页适配后再纳入。
    */
-  const paper = isAuthenticated && !staff
+  const paper = !staff && (isAuthenticated || isPublicPaperPath(pathname))
   // 云盘整幅页：豁免公开页的版心/外边距/水滴留白，也不渲染页脚与水滴侧栏（花蝉 2026-12-22）
   const library = isLibraryPath(pathname)
 

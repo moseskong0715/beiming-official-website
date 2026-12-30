@@ -416,7 +416,7 @@ export function CalendarPage() {
       <div className="mx-auto max-w-5xl">
         <header className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-text-muted">CALENDAR</p>
-          <h1 className="mt-2 flex items-center gap-2 font-display text-2xl text-indigo">
+          <h1 className="mt-2 flex items-center gap-2 font-display text-h3 text-indigo">
             <Seal text="历" />
             日程
           </h1>
@@ -464,8 +464,8 @@ export function CalendarPage() {
           )}
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-rim">
-          <div className="grid grid-cols-7 border-b border-rim bg-surface-light/40">
+        <div className="cotton-panel overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-[rgba(31,42,48,0.13)] bg-cotton-200/50">
             {WEEKDAYS.map((day, index) => (
               <div
                 key={day}
@@ -486,7 +486,7 @@ export function CalendarPage() {
           {!loading && !error && (
             <div role="grid" aria-label={`${cursor.year} 年 ${cursor.month} 月日程`} className="grid grid-cols-7">
               {Array.from({ length: blanks }).map((_, index) => (
-                <div key={`blank-${index}`} className="min-h-[5rem] border-b border-r border-rim bg-surface-light/30 sm:min-h-[7rem]" aria-hidden="true" />
+                <div key={`blank-${index}`} className="min-h-[5rem] border-b border-r border-[rgba(31,42,48,0.13)] bg-surface-light/30 sm:min-h-[7rem]" aria-hidden="true" />
               ))}
               {Array.from({ length: total }).map((_, index) => {
                 const day = index + 1
@@ -501,7 +501,7 @@ export function CalendarPage() {
                     role="gridcell"
                     aria-current={isToday ? 'date' : undefined}
                     className={cn(
-                      'flex min-h-[5rem] cursor-default flex-col gap-1 border-b border-r border-rim p-1.5 transition-colors sm:min-h-[7rem] sm:p-2',
+                      'flex min-h-[5rem] cursor-default flex-col gap-1 border-b border-r border-[rgba(31,42,48,0.13)] p-1.5 transition-colors sm:min-h-[7rem] sm:p-2',
                       isWeekend ? 'bg-ochre/[0.04]' : '',
                       isToday ? 'bg-indigo/[0.07]' : 'hover:bg-surface-light/60',
                     )}
@@ -570,7 +570,7 @@ export function CalendarPage() {
             </h2>
             <ul className="space-y-1.5">
               {unpublished.map((item) => (
-                <li key={item.eventId} className="rounded-lg border border-rim px-4 py-2">
+                <li key={item.eventId} className="cotton-panel px-4 py-3">
                   <div className="flex items-center gap-3">
                     <span className="w-16 shrink-0 text-[11px] text-ochre">{item.status}</span>
                     <span className="min-w-0 flex-1 truncate text-sm text-text-secondary">{item.title}</span>
@@ -602,7 +602,7 @@ export function CalendarPage() {
                   </>
                 )
                 return (
-                  <li key={event.eventId} className="rounded-lg border border-rim px-4 py-2">
+                  <li key={event.eventId} className="cotton-panel px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         {target ? (

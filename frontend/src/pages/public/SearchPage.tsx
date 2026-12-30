@@ -161,7 +161,7 @@ export function SearchPage() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-6">
           <p className="font-display text-[11px] tracking-[0.4em] text-text-muted">SEARCH</p>
-          <h1 className="mt-2 flex items-center gap-2 font-display text-2xl text-indigo">
+          <h1 className="mt-2 flex items-center gap-2 font-display text-h3 text-indigo">
             <Seal text="索" />
             全站搜索
           </h1>
@@ -192,8 +192,7 @@ export function SearchPage() {
               onChange={(event) => setDraft(event.target.value)}
               aria-label="搜索关键词"
               placeholder="输入关键词后按回车"
-              className="h-11 w-full rounded-lg border border-rim bg-surface pl-9 pr-3 text-sm text-text-primary
-                placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-ochre/60"
+              className="cotton-input h-11 w-full pl-9 pr-3 text-body"
             />
           </div>
           <button type="submit" className="btn-ink h-11 shrink-0 px-5 text-sm">
@@ -203,7 +202,7 @@ export function SearchPage() {
 
         {/* 未输入：给可浏览栏目，不伪造「热门搜索」这类数据。 */}
         {!q && (
-          <div className="panel-ink p-6">
+          <div className="cotton-panel p-6">
             <h2 className="font-display text-base text-text-primary">输入关键词开始搜索</h2>
             <p className="mt-2 text-sm leading-relaxed text-text-secondary">
                请输入关键词后按回车或点击「搜索」。若未命中，可尝试缩短关键词、换用同义词，或按下方栏目浏览。
@@ -236,7 +235,7 @@ export function SearchPage() {
                 <Link
                   key={`${item.to}-${item.label}`}
                   to={item.to}
-                  className="group flex flex-col gap-0.5 border border-rim bg-surface-dark px-4 py-3 transition-colors
+                  className="group cotton-panel cotton-panel-hover flex flex-col gap-0.5 px-4 py-3
                     hover:border-indigo focus:outline-none focus-visible:ring-1 focus-visible:ring-ochre/60"
                 >
                   <span className="flex items-center gap-2 font-display text-sm text-text-primary transition-colors group-hover:text-indigo">
@@ -273,7 +272,7 @@ export function SearchPage() {
 
         {/* 无结果：请求成功、没有命中、快捷入口也没有 */}
         {noResults && (
-          <div className="panel-ink p-6">
+          <div className="cotton-panel p-6">
             <h2 className="font-display text-base text-text-primary">没有找到与「{q}」相关的内容</h2>
             <p className="mt-2 text-sm leading-relaxed text-text-secondary">
               未检索到包含该关键词的公开内容。可尝试缩短关键词、改用同义词，或通过下方栏目直接浏览。
@@ -326,7 +325,7 @@ function renderHit(item: SearchHit) {
   return (
     <Link
       to={url}
-      className="group block panel-ink p-4 transition-colors hover:border-indigo focus:outline-none
+      className="group cotton-panel cotton-panel-hover block p-4 focus:outline-none
         focus-visible:ring-1 focus-visible:ring-ochre/60"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

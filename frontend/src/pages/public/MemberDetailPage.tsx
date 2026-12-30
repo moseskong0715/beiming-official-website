@@ -241,7 +241,7 @@ export function MemberDetailPage() {
             <header className="flex items-start gap-5 pb-5 border-b border-rim">
               <MemberAvatarLarge member={member} />
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-2xl text-text-primary">
+                <h1 className="font-display text-h3 text-text-primary">
                   {member.displayName || '未命名成员'}
                 </h1>
                 <div className="flex items-center gap-2 flex-wrap mt-1.5">
@@ -352,7 +352,7 @@ export function MemberDetailPage() {
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
                       {works.map((item, index) => (
-                        <div key={item.id ?? index} className="panel-ink p-3">
+                        <div key={item.id ?? index} className="cotton-panel p-4">
                           {item.coverUrl && (
                             <img
                               src={item.coverUrl}
@@ -393,7 +393,7 @@ export function MemberDetailPage() {
                     </p>
                   </div>
                 )}
-                <div className="panel-ink p-4">
+                <div className="cotton-panel p-4">
                   <h2 className="text-[11px] tracking-[0.18em] text-text-muted mb-1">档案</h2>
                   <FactRow label="官网">
                     {member.onlineNow ? (

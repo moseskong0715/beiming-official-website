@@ -101,7 +101,7 @@ export function ChangelogPage() {
       <div className="mx-auto max-w-3xl">
         <header className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-text-muted">CHANGELOG</p>
-          <h1 className="mt-2 flex items-center gap-2 font-display text-2xl text-indigo">
+          <h1 className="mt-2 flex items-center gap-2 font-display text-h3 text-indigo">
             <Seal text="历" />
             更新日志
           </h1>
@@ -181,7 +181,7 @@ export function ChangelogPage() {
               const date = release.releasedAt ?? release.publishedAt
               return (
                 <RevealOnScroll as="li" key={release.releaseId} delay={(i % 6) * 60}>
-                  <Link to={`${ROUTES.CHANGELOG}/${release.releaseId}`} className="group block panel-ink p-5 transition-colors hover:border-indigo">
+                  <Link to={`${ROUTES.CHANGELOG}/${release.releaseId}`} className="group cotton-panel cotton-panel-hover block p-card">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="font-display text-sm text-ochre">{release.versionName}</span>
                       <h2 className="font-display text-lg text-text-primary transition-colors group-hover:text-indigo">{release.title}</h2>

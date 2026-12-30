@@ -238,7 +238,7 @@ export function ActivityDetailPage() {
         {data && (
           <>
             <header>
-              <h1 className="flex flex-wrap items-center gap-2 font-display text-2xl leading-snug text-indigo">
+              <h1 className="flex flex-wrap items-center gap-2 font-display text-h3 leading-snug text-indigo">
                 <Seal text="动" />
                 {data.title}
               </h1>
@@ -281,7 +281,7 @@ export function ActivityDetailPage() {
 
             {/* 报名区：只有登录且窗口开着才给按钮，没登录给去登录的出口，已报名给确认态 */}
             {open && (
-              <div className="mt-8 border border-rim p-4">
+              <div className="cotton-panel mt-8 p-4">
                 {!isAuthenticated && (
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <span className="text-text-muted">报名需要先登录。</span>
@@ -316,7 +316,7 @@ export function ActivityDetailPage() {
               </div>
             )}
 
-            <div className="mt-8">
+            <div className="cotton-sheet mt-8 p-card sm:p-8">
               {body ? (
                 <Prose text={body} />
               ) : (

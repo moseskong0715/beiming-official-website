@@ -176,7 +176,7 @@ export function OnlineMapPage() {
       <header className="mb-8">
         <div className="flex items-center gap-3">
           <Seal text="图" />
-          <h1 className="font-display text-2xl text-text-primary">在线地图</h1>
+          <h1 className="font-display text-h3 text-text-primary">在线地图</h1>
         </div>
         <InkStroke className="my-4" />
         <p className="max-w-2xl text-sm leading-relaxed text-text-muted">
@@ -226,7 +226,7 @@ export function OnlineMapPage() {
 
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
             {/* 画布 */}
-            <section className="panel-ink p-4">
+            <section className="cotton-panel p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-display text-sm text-ochre">
                   <Compass size={15} /> {activeWorld?.displayName || activeWorld?.worldName}
@@ -246,12 +246,12 @@ export function OnlineMapPage() {
                       <path
                         d={`M ${SPAN / 8} 0 L 0 0 0 ${SPAN / 8}`}
                         fill="none"
-                        stroke="rgba(107,123,133,0.18)"
+                        stroke="rgba(46,90,107,0.28)"
                         strokeWidth="1"
                       />
                     </pattern>
                   </defs>
-                  <rect x={PAD} y={PAD} width={SPAN} height={SPAN} fill="url(#mapGrid)" stroke="rgba(107,123,133,0.35)" />
+                  <rect x={PAD} y={PAD} width={SPAN} height={SPAN} fill="url(#mapGrid)" stroke="rgba(46,90,107,0.45)" />
 
                   {/* 区域：多边形 */}
                   {worldRegions.map((region) => {
@@ -316,7 +316,7 @@ export function OnlineMapPage() {
 
             {/* 侧栏：图层 / 地标清单 / 服务商 */}
             <aside className="space-y-4">
-              <section className="panel-ink p-4">
+              <section className="cotton-panel p-4">
                 <h2 className="mb-2 flex items-center gap-2 font-display text-sm text-ochre">
                   <Layers size={15} /> 图层
                 </h2>
@@ -349,7 +349,7 @@ export function OnlineMapPage() {
                 )}
               </section>
 
-              <section className="panel-ink p-4">
+              <section className="cotton-panel p-4">
                 <h2 className="mb-2 flex items-center gap-2 font-display text-sm text-ochre">
                   <MapPin size={15} /> 地标
                 </h2>
@@ -382,7 +382,7 @@ export function OnlineMapPage() {
               </section>
 
               {activeProvider && (activeProvider.publicBaseUrl || activeProvider.embedUrl) && (
-                <section className="panel-ink p-4">
+                <section className="cotton-panel p-4">
                   <h2 className="mb-2 font-display text-sm text-ochre">在服务商那边看</h2>
                   <p className="mb-2 text-[12px] text-text-muted">
                     {activeProvider.displayName || activeProvider.providerId}

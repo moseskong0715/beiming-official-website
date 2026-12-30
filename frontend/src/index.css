@@ -163,6 +163,12 @@
   --color-paper-ink: #1F2A30;       /* 浅纸上的主文字（原 #1F2A30） */
   --color-paper-muted: #6B7B85;     /* 浅纸上的次要文字 / 占位（原 #6B7B85） */
   --color-paper-bg: #FCFBF7;        /* 拆信纸卡面（原 #FCFCF8） */
+  /* 本白棉宣（花蝉 2026-12-27 定稿 1 号纸材）：不泛黄，R-B≈3 的浅本白灰调 */
+  --color-cotton-50: #F6F6F3;
+  --color-cotton-100: #F5F5F2;
+  --color-cotton-200: #EEEDEA;
+  --color-cotton-300: #ECECE8;
+  --color-cotton-400: #E2E2DE;
   --color-jade-deep: #3F7F68;       /* 浅纸上的成功文字（原 #3F7F68，比 --color-jade 深，白底才够对比） */
   /* 深色顶栏里的次一级导航文字（原 #CFCABE）：比 text-secondary 再冷一点，
      压住「像可点按钮」的米黄感。 */
@@ -1548,6 +1554,15 @@ nav.bm-nav:not(.bm-nav-overlay) {
       inset 0 1px 2px rgba(31, 42, 48, 0.06),
       inset 0 -1px 0 rgba(255, 255, 255, 0.85);
   }
+  /* 浏览器 autofill 默认刷成蓝白 rgb(232,240,254)，破坏棉宣压痕；用 inset 阴影盖底不改布局 */
+  .auth-input-light:-webkit-autofill,
+  .auth-input-light:-webkit-autofill:hover,
+  .auth-input-light:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-paper-ink);
+    box-shadow:
+      inset 0 0 0 1000px #F0F0EC,
+      inset 0 2px 3px rgba(31, 42, 48, 0.06);
+  }
 
   /* 浅色面板的按钮：靛蓝实心，比深色面板下的按钮更沉稳 */
   .btn-auth-light {
@@ -1643,43 +1658,51 @@ nav.bm-nav:not(.bm-nav-overlay) {
     width: 420px;
   }
 
-  /* 一叠纸：底下两张递暗的纸错位露边。
-     错位本身看不出「一叠」——必须靠「越往下越暗 + 层间接触阴影」。 */
+  /* 纸叠（2026-12-27 1 号本白棉宣定稿）：底下两张递灰一档、错位露边、自然纸边。
+     三张纸统一由 .bm-paper-stack 的 drop-shadow 投影——clip-path 会裁掉子元素自身 box-shadow。 */
+  .bm-paper-stack {
+    position: relative;
+    filter:
+      drop-shadow(0 20px 26px rgba(31, 42, 48, 0.15))
+      drop-shadow(0 3px 5px rgba(31, 42, 48, 0.07));
+  }
   .bm-sheet-under {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-xl);
-    /* 纸边线：不靠色差，靠一道明确的边把每层分开。
-       纯色差在缩略图上会糊成一团（实测只差 10 级时看不出来）。 */
-    border: 1px solid rgba(31, 42, 48, 0.16);
+    border-radius: var(--radius-sm);
     pointer-events: none;
   }
   .bm-sheet-under-1 {
-    transform: translate(5px, 6px) rotate(0.42deg);
-    background: #F1ECDF;
-    box-shadow: 0 10px 20px -12px rgba(31, 42, 48, 0.26);
+    transform: translate(11px, 6px) rotate(0.85deg);
+    background: #E9E9E5;
   }
   .bm-sheet-under-2 {
-    transform: translate(-7px, 11px) rotate(-0.34deg);
-    background: #E5DECC;
-    box-shadow: 0 18px 30px -16px rgba(31, 42, 48, 0.28);
+    transform: translate(-10px, 15px) rotate(-1.05deg);
+    background: #DADAD5;
   }
 
-  /* 卡面：两面（登录/注册）叠在同一格，卡片高度取较高那面。
-     overflow:hidden 必须有 —— 墨要裁在卡片里，不能渗到外面。 */
+  /* 卡面：两面（登录/注册）叠在同一格，卡片高度取较高那面（换页外框尺寸不变）。
+     overflow:hidden 裁表单内溢；外置墨层在 .bm-book 上，不在卡内。 */
   .bm-card {
     position: relative;
+    z-index: 1;
     display: grid;
     grid-template-areas: 'face';
     border-radius: var(--radius-xl);
-    background-color: var(--color-paper-bg, #FCFCF8);
+    background-color: var(--color-cotton-100, #F5F5F2);
+    background-image: linear-gradient(156deg, #F5F5F2 0%, #F4F4F0 62%, #F2F2EE 100%);
     overflow: hidden;
-    /* 极大极淡的阴影（花蝉定的量级），不要硬阴影。
-       ⚠ 不能太大：阴影会顺着卡片边缘外溢、把底下那两张纸的露边整个吃掉，
-         叠纸就白做了（2026-12-08 实测 0 40px 80px -40px 时露边不可见）。 */
-    box-shadow:
-      0 24px 46px -30px rgba(31, 42, 48, 0.22),
-      0 1px 0 rgba(255, 255, 255, 0.8) inset;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+
+  /* 1 号棉宣内嵌短绒纤维层：在表单下层、不吃点击、随卡片 clip-path 一起裁成自然纸边 */
+  .cotton-paper-tex {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
   }
 
   .bm-face {
@@ -1687,6 +1710,8 @@ nav.bm-nav:not(.bm-nav-overlay) {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    position: relative;
+    z-index: 1;
   }
 
   /* ── 墨层 ── */
@@ -1788,7 +1813,7 @@ nav.bm-nav:not(.bm-nav-overlay) {
   .bm-login-tip-rule {
     height: 1px;
     margin-bottom: 0.7rem;
-    background: linear-gradient(90deg, transparent, #CFC7B7 16%, #CFC7B7 84%, transparent);
+    background: linear-gradient(90deg, transparent, #D8D8D3 16%, #D8D8D3 84%, transparent);
   }
 
   .bm-login-tip-head {
@@ -3470,4 +3495,121 @@ nav.bm-nav:not(.bm-nav-overlay) {
   .bm-wm-drift,
   .bm-wm-float { animation: none; }
   .bm-whale { display: none; }
+}
+
+/* ── 棉宣纸件底座（2026-12-27 全站「水墨为主、像素为辅」重构 第一/二批共用）──
+   口径：
+   · 水墨为主：本白棉宣（不泛黄）+ 墨青 #2E5A6B 主行动 + 朱砂 #B93A3A 极小方印点缀；
+   · 像素为辅：只用像素小方点、像素方胜几何细节，不做贴纸图案；
+   · 阴影直接写进类里（不用 `shadow-paper` 工具类，避免编译期写死深色阴影追不到主题）；
+   · 硬门禁：禁止全属性过渡，只过渡具体属性（颜色 / 阴影 / 变换）。 */
+@layer components {
+  .cotton-panel {
+    position: relative;
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(31, 42, 48, 0.11);
+    background-color: var(--color-cotton-100, #F5F5F2);
+    background-image:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><g fill='none' stroke-linecap='round' stroke-width='0.85'><path d='M18,24 Q25,21 33,23' stroke='%23DEDED9' opacity='0.55'/><path d='M96,14 Q102,18 111,17' stroke='%23FFFFFF' opacity='0.8'/><path d='M178,32 Q184,28 191,30' stroke='%23DEDED9' opacity='0.5'/><path d='M42,88 Q48,92 57,89' stroke='%23FFFFFF' opacity='0.85'/><path d='M132,76 Q139,72 147,75' stroke='%23DEDED9' opacity='0.55'/><path d='M206,102 Q212,106 219,104' stroke='%23FFFFFF' opacity='0.75'/><path d='M24,152 Q31,148 39,150' stroke='%23DEDED9' opacity='0.5'/><path d='M108,142 Q115,146 123,143' stroke='%23FFFFFF' opacity='0.8'/><path d='M186,164 Q192,160 200,163' stroke='%23DEDED9' opacity='0.55'/><path d='M64,206 Q71,210 79,207' stroke='%23DEDED9' opacity='0.45'/><path d='M154,214 Q161,210 168,212' stroke='%23FFFFFF' opacity='0.8'/></g></svg>"),
+      linear-gradient(156deg, #F6F6F3 0%, #F4F4F0 62%, #F2F2EE 100%);
+    box-shadow:
+      0 2px 12px rgba(45, 48, 50, 0.055),
+      0 1px 0 rgba(255, 255, 255, 0.72) inset;
+    color: var(--color-text-primary);
+  }
+
+  /* 可点列表卡：只过渡描边与阴影，位移留给调用方显式声明 */
+  .cotton-panel-hover {
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease;
+  }
+  .cotton-panel-hover:hover {
+    border-color: rgba(46, 90, 107, 0.30);
+    box-shadow:
+      0 10px 24px -14px rgba(31, 42, 48, 0.22),
+      0 2px 6px rgba(31, 42, 48, 0.05),
+      0 1px 0 rgba(255, 255, 255, 0.75) inset;
+  }
+
+  /* 大纸页 / 手卷底：比卡片更平、留白更足 */
+  .cotton-sheet {
+    position: relative;
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(31, 42, 48, 0.10);
+    background-color: var(--color-cotton-100, #F5F5F2);
+    background-image: linear-gradient(165deg, rgba(246, 246, 243, 0.92), rgba(242, 242, 238, 0.96));
+    box-shadow: 0 12px 32px -20px rgba(31, 42, 48, 0.22);
+  }
+
+  /* 像素小方印：5×5 朱砂点，是像素语言在纸墨里的最小注脚 */
+  .pixel-seal-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    flex: none;
+    background-color: var(--color-cinnabar, #B93A3A);
+  }
+  .pixel-seal-dot--ink {
+    background-color: var(--color-indigo, #2E5A6B);
+  }
+
+  /* 像素方胜小标：2×2 镂空方胜，几何不抢戏 */
+  .pixel-fangsheng {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
+    background:
+      linear-gradient(var(--color-indigo, #2E5A6B), var(--color-indigo, #2E5A6B)) 0 0 / 4px 4px no-repeat,
+      linear-gradient(var(--color-indigo, #2E5A6B), var(--color-indigo, #2E5A6B)) 6px 0 / 4px 4px no-repeat,
+      linear-gradient(var(--color-indigo, #2E5A6B), var(--color-indigo, #2E5A6B)) 0 6px / 4px 4px no-repeat,
+      linear-gradient(var(--color-indigo, #2E5A6B), var(--color-indigo, #2E5A6B)) 6px 6px / 4px 4px no-repeat;
+  }
+
+  /* 浅宣纸上的次要幽灵按钮：默认 rim 只有 10% 黑，轮廓太虚；改为墨青细边 + 墨青字 */
+  .paper-light .btn-ink-ghost {
+    border-color: rgba(46, 90, 107, 0.4);
+    color: var(--color-indigo, #2E5A6B);
+  }
+  .paper-light .btn-ink-ghost:hover {
+    border-color: var(--color-indigo, #2E5A6B);
+    color: var(--color-indigo, #2E5A6B);
+    background-color: rgba(46, 90, 107, 0.08);
+  }
+
+  /* 棉宣压痕输入框：配 class 或替换 bg-surface 裸框，聚焦用墨青细环不用浏览器默认蓝框 */
+  .cotton-input {
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(31, 42, 48, 0.16);
+    background-color: #F7F7F4;
+    color: var(--color-text-primary);
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+  .cotton-input::placeholder {
+    color: var(--color-text-muted);
+  }
+  .cotton-input:focus {
+    outline: none;
+    border-color: var(--color-indigo, #2E5A6B);
+    background-color: #FAF9F6;
+    box-shadow: 0 0 0 3px rgba(46, 90, 107, 0.14);
+  }
+
+  /* 像素容量小方格：只有边缘细线的方格阵列，小面积点缀不抢视觉 */
+  .pixel-cell {
+    display: block;
+    width: 12px;
+    height: 12px;
+    border: 1px solid rgba(31, 42, 48, 0.14);
+    background-color: rgba(31, 42, 48, 0.045);
+  }
+  .pixel-cell--on {
+    border-color: var(--color-indigo, #2E5A6B);
+    background-color: var(--color-indigo, #2E5A6B);
+  }
 }

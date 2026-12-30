@@ -264,7 +264,7 @@ export function AnnouncementDetailPage() {
           <header>
             <h1
               style={{ viewTransitionName: `ann-title-${id ?? 'unknown'}` }}
-              className="flex items-center gap-2 font-display text-2xl leading-snug text-indigo"
+              className="flex flex-wrap items-center gap-2 font-display text-h3 leading-snug text-indigo"
             >
               <Seal text="文" />
               {data?.title ?? initialTitle}
@@ -297,7 +297,7 @@ export function AnnouncementDetailPage() {
         )}
 
         {data && (
-          <div className="mt-8">
+          <div className="cotton-sheet mt-8 p-card sm:p-8">
             {data.summary && <p className="mb-6 border-l-2 border-indigo pl-4 text-sm leading-relaxed text-text-secondary">{data.summary}</p>}
             {body ? (
               <Prose text={body} />

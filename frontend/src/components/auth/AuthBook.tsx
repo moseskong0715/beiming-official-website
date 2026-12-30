@@ -17,13 +17,20 @@
  *     SVG 滤镜区域按元素盒算，1px 的滤镜区只有 1.6px，墨边整片被裁掉。
  *   · 飞白遮罩不能用文档里的 <mask>（0×0 的 svg 里 mask 渲染尺寸为 0，等于没有），
  *     必须用自包含的 data URI。
- *   · 卡片必须 overflow:hidden，否则墨会渗出卡片外。
+ *   · 墨层必须挂在 .bm-book 上（纸叠外），不能放进 overflow:hidden 的 .bm-card 里。
  *   · 表单字段、校验、提交、路由、接口一律没动。
+ *
+ * 2026-12-27 花蝉定稿纸材「1 号本白棉宣」：
+ *   · 本白无黄底（#F5F5F2 系）+ 纸内短绒灰白纤维（.cotton-paper-tex，pointer-events:none 在表单下层）；
+ *   · 主纸与两张衬纸均为平滑自然纸边（organicPaperPath + ResizeObserver 随高度重算 clip-path）；
+ *   · clip-path 会裁掉元素自身 box-shadow，所以外投影统一放在 .bm-paper-stack 的 filter:drop-shadow，
+ *     按三张纸裁完后的真实 alpha 轮廓投柔影；墨层仍在纸叠外，不受 drop-shadow 或卡 overflow 影响。
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoginPageContent } from './LoginPageContent'
 import { RegisterPageContent } from './RegisterPageContent'
+import { COTTON_FIBERS, organicPaperPath } from './cottonPaper'
 
 export type AuthPage = 'login' | 'register'
 
@@ -98,6 +105,8 @@ interface InkPlume {
 export function AuthBook({ open, page, onClose, onSwitchToPage }: AuthBookProps) {
   const [scale, setScale] = useState(1)
   const [plumes, setPlumes] = useState<InkPlume[]>([])
+  const [cardSize, setCardSize] = useState({ w: 420, h: 566 })
+  const filterId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const cardRef = useRef<HTMLDivElement>(null)
   /** 墨核元素，key = `${团序号}-${核序号}` */
   const lobeEls = useRef<Record<string, HTMLDivElement | null>>({})
@@ -125,13 +134,45 @@ export function AuthBook({ open, page, onClose, onSwitchToPage }: AuthBookProps)
     const measure = () => {
       const el = cardRef.current
       if (!el) return
-      const need = el.offsetHeight / (scale || 1) + 72
+      const w = el.offsetWidth
+      const h = el.offsetHeight
+      if (w > 0 && h > 0) {
+        setCardSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+      }
+      const need = h / (scale || 1) + 72
       setScale(Math.max(0.72, Math.min(1, window.innerHeight / need)))
     }
     measure()
     const t = window.setTimeout(measure, 160)
     return () => window.clearTimeout(t)
   }, [open, page])
+
+  // 邮箱验证码展开 / 字体加载 / 视口宽度变化时，主纸高度会变：跟随重算自然纸边路径
+  useEffect(() => {
+    if (!open || typeof ResizeObserver === 'undefined') return
+    const el = cardRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      const w = el.offsetWidth
+      const h = el.offsetHeight
+      if (w > 0 && h > 0) setCardSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [open])
+
+  const mainClip = useMemo(
+    () => organicPaperPath(cardSize.w, cardSize.h, 2.8, 202612, 2.6),
+    [cardSize.w, cardSize.h],
+  )
+  const u1Clip = useMemo(
+    () => organicPaperPath(cardSize.w, cardSize.h, 2.52, 202631, 2.3),
+    [cardSize.w, cardSize.h],
+  )
+  const u2Clip = useMemo(
+    () => organicPaperPath(cardSize.w, cardSize.h, 2.66, 202659, 2.0),
+    [cardSize.w, cardSize.h],
+  )
 
   useEffect(() => {
     if (!open) {
@@ -338,18 +379,49 @@ export function AuthBook({ open, page, onClose, onSwitchToPage }: AuthBookProps)
         className="bm-book mx-auto my-auto"
         style={scale !== 1 ? { transform: `scale(${scale})` } : undefined}
       >
-        {/* 一叠纸：底下两张递暗、错位露边 */}
-        <div className="bm-sheet-under bm-sheet-under-1" aria-hidden="true" />
-        <div className="bm-sheet-under bm-sheet-under-2" aria-hidden="true" />
+        {/* 纸叠（1 号本白棉宣 + 两张自然边衬纸）；投影在 .bm-paper-stack 上按 alpha 轮廓生成 */}
+        <div className="bm-paper-stack">
+          <div className="bm-sheet-under bm-sheet-under-2" style={{ clipPath: `path('${u2Clip}')` }} aria-hidden="true" />
+          <div className="bm-sheet-under bm-sheet-under-1" style={{ clipPath: `path('${u1Clip}')` }} aria-hidden="true" />
 
-        <div className="bm-card" ref={cardRef}>
-          <div className="bm-face" style={faceStyle(page === 'login')} aria-hidden={page !== 'login'}>
-            <LoginPageContent onClose={onClose} onSwitchToRegister={() => switchTo('register')} />
+          <div className="bm-card" ref={cardRef} style={{ clipPath: `path('${mainClip}')` }}>
+            <svg
+              className="cotton-paper-tex"
+              viewBox="0 0 440 680"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <filter id={`cf-${filterId}`} x="0" y="0" width="100%" height="100%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" />
+                  <feColorMatrix
+                    type="matrix"
+                    values="0 0 0 0 0.72  0 0 0 0 0.72  0 0 0 0 0.70  0 0 0 0.4 -0.16"
+                  />
+                </filter>
+              </defs>
+              <rect width="440" height="680" filter={`url(#cf-${filterId})`} opacity="0.35" />
+              {COTTON_FIBERS.map((f, idx) => (
+                <path
+                  key={idx}
+                  d={f.d}
+                  stroke={f.color}
+                  strokeWidth={f.strokeWidth}
+                  strokeLinecap="round"
+                  fill="none"
+                  opacity={f.opacity}
+                />
+              ))}
+            </svg>
+
+            <div className="bm-face" style={faceStyle(page === 'login')} aria-hidden={page !== 'login'}>
+              <LoginPageContent onClose={onClose} onSwitchToRegister={() => switchTo('register')} />
+            </div>
+            <div className="bm-face" style={faceStyle(page === 'register')} aria-hidden={page !== 'register'}>
+              <RegisterPageContent onClose={onClose} onSwitchToLogin={() => switchTo('login')} />
+            </div>
           </div>
-          <div className="bm-face" style={faceStyle(page === 'register')} aria-hidden={page !== 'register'}>
-          <RegisterPageContent onClose={onClose} onSwitchToLogin={() => switchTo('login')} />
         </div>
-      </div>
 
       {/* 墨层（2026-12-11 花蝉）：从卡里搬到 bm-book 上 —— 卡是 overflow:hidden 的，
           墨永远出不了卡边。放到书这一层，才能「染到卡片边角以外」，但盒子只多出一圈 56px，

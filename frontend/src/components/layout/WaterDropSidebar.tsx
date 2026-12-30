@@ -71,7 +71,7 @@ const IDLE_DELAY = 5000
 /** 三态：hidden 只有小三角 → peek 悬停预览（64px）→ open 详细拉出（240px）。 */
 type DropMode = 'hidden' | 'peek' | 'open'
 
-export function WaterDropSidebar() {
+export function WaterDropSidebar({ chapters }: { chapters?: React.ReactNode } = {}) {
   const [mode, setMode] = useState<DropMode>('hidden')
   const [searching, setSearching] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -362,6 +362,8 @@ export function WaterDropSidebar() {
 
       <div
         ref={panelRef}
+        inert={chapters && mode === 'hidden' ? true : undefined}
+        data-native-scroll={chapters ? '' : undefined}
         className={cn(
           'bm-drop',
           mode === 'peek' && 'is-peek',
@@ -384,7 +386,7 @@ export function WaterDropSidebar() {
           * 浮层里的「个人档案」就是个人信息页本身，「账号安全」「退出登录」顶栏菜单都有，
           * 留着只会把入口藏起来 —— 所以去掉浮层，这一块直通个人信息页。
           */}
-        <Link
+        {(!chapters || user) && <Link
           to={`${ROUTES.PROFILE}?avatar=1`}
           className="bm-drop-avatar"
           aria-label="个人信息与更换头像"
@@ -404,7 +406,9 @@ export function WaterDropSidebar() {
           </span>
           <span className="bm-drop-name">{user?.username ?? '用户'}</span>
           <ChevronRight className="bm-drop-chevron" strokeWidth={1.8} aria-hidden />
-        </Link>
+        </Link>}
+
+        {chapters}
 
         {/* 弹性热区：展开态时它是菜单上方的留白，点它送回。
             收起态 flex:1 撑开，让菜单贴底、头像贴顶。 */}
@@ -420,7 +424,7 @@ export function WaterDropSidebar() {
         />
 
         <nav className="bm-drop-menu">
-          {MENU.map(({ label, to, icon: Icon, hint }) => (
+          {MENU.filter(({ to }) => !chapters || user || (to !== ROUTES.PROFILE && to !== ROUTES.NOTIFICATIONS)).map(({ label, to, icon: Icon, hint }) => (
             <Link
               key={to}
               to={to}
