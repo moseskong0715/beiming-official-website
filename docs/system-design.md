@@ -261,7 +261,7 @@ Cloudreve 第一阶段可以作为外部分享链接存在。后续接入 API �
 
 前端当前落地为 React 19.3 + TypeScript + Vite，样式用 Tailwind（设计令牌集中在 `index.css` 的 `@theme`：字号七级、间距四档、圆角四档、阴影两级，品牌色的半透明也收成 `--color-*-tint`，组件内不再写 `#hex`/`rgba`）。
 
-首页绘卷属于 `content` 已发布首页配置中的 `HERO.story` 可选扩展。后端保存、预览、发布、回读和回滚整份首页配置，前端负责把 `story` 收窄成只读模型、按一次页面生命周期选择字幕、绘制六幕和处理导航。绘卷没有自己的接口、表、账号进度或服务器状态来源，不得把字幕硬编码进生产组件，也不得从公开响应的 `items` 展开结果反写后台草稿。`story.enabled=false`、缺失、字段损坏或请求失败时只降级绘卷展示，原有状态、公告、指南、资源、成员、活动、更新和登录入口继续工作。
+首页始终使用昼夜绘卷。`content` 已发布首页配置中的 `HERO.story` 仅提供可选内容。后端保存、预览、发布、回读和回滚整份首页配置，前端负责把 `story` 收窄成只读模型、按一次页面生命周期选择字幕、绘制六幕和处理导航。绘卷没有自己的接口、表、账号进度或服务器状态来源，不得把字幕硬编码进生产组件，也不得从公开响应的 `items` 展开结果反写后台草稿。配置等待中、未发布、关闭、缺失、损坏或请求失败时，画卷保持挂载，省略依赖配置的内容。状态、公告、指南、资源、成员、活动、更新和登录沿用全站导航及画卷入口。迟到的配置只更新内容，不重置画卷或切换布局。
 动效只有一层、写在 `frontend/src/lib/scrollMotion.tsx`：视差用 rAF 写 `translate3d`（不用 `background-attachment: fixed`，iOS 不生效），进视口渐现用 IntersectionObserver，**不用 `animation-timeline: view()`**——本机 `@supports` 说支持但动画实际不跑。页面间共享元素过渡走 `components/common/TransitionLink.tsx`（`document.startViewTransition` + `flushSync(navigate)`），不用 react-router v7 的 `viewTransition` 属性（只在 data router 下生效），也不引入 React 的 `<ViewTransition>`（同样要 data router）。
 
 后端语言和框架需要在开始实现 P0 前最终确认。账号、官网、社区等业务模块适合 Java 或 Node 系后端。节点守护进程适合 Go，因为它需要管理系统资源、进程、容器、文件和日志流。未确认的技术栈、数据库、网关、会话方式和服务拆分方式不能写死到实现里。

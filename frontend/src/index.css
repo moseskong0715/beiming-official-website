@@ -3543,18 +3543,6 @@ nav.bm-nav:not(.bm-nav-overlay) {
     box-shadow: 0 12px 32px -20px rgba(31, 42, 48, 0.22);
   }
 
-  /* 像素小方印：5×5 朱砂点，是像素语言在纸墨里的最小注脚 */
-  .pixel-seal-dot {
-    display: inline-block;
-    width: 5px;
-    height: 5px;
-    flex: none;
-    background-color: var(--color-cinnabar, #B93A3A);
-  }
-  .pixel-seal-dot--ink {
-    background-color: var(--color-indigo, #2E5A6B);
-  }
-
   /* 像素方胜小标：2×2 镂空方胜，几何不抢戏 */
   .pixel-fangsheng {
     display: inline-block;

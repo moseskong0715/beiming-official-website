@@ -18,7 +18,7 @@ const images = Object.fromEntries(Object.entries(assetFiles).map(([path, url]) =
 
 const imagesByScene = { A: ['A0', 'A1', 'Ad', 'An'], B: ['B0', 'B1', 'Bd', 'Bn'], C: ['C0', 'C1', 'Cd', 'Cn'], D: ['D0', 'D1', 'Dd', 'Dn'], E: ['E0', 'E1', 'En', 'En'], F: ['F0', 'F1', 'Fn', 'Fn'] } as const
 interface StageProps {
-  story: HomeStory
+  story: HomeStory | null
   server: ServerStatusSummary | null
   address?: string
   copied: boolean
@@ -146,7 +146,7 @@ export function HomeStoryStage({ story, server, address, copied, onCopyAddress }
             onOpen={open} onSwitch={() => setMode(night ? '日景' : '夜景')} />
           {scenes.map((scene, index) => {
             const key = scene.key
-            const caption = key === 'A' ? null : selected[key === 'F' && bridge ? 'S' : key][0]
+            const caption = key === 'A' ? null : selected?.[key === 'F' && bridge ? 'S' : key][0]
             const Heading = index === 0 ? 'h1' : 'h2'
             const art = imagesByScene[key]
             return (

@@ -4,8 +4,6 @@
 
 const IMG = {
   logo: 'logo.webp',
-  heroBg: 'hero-bg.jpg',
-  bgHero: 'bg-hero.webp',
   bgStatus: 'bg-status.webp',
   bgAnnounce: 'bg-announce.webp',
   bgMembers: 'bg-members.webp',

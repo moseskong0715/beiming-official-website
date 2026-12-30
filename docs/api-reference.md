@@ -792,7 +792,9 @@ provider 接口包括 `GET /admin/providers`、`GET /admin/providers/{providerId
 
 公开首页 `GET /home` 返回已发布首页配置的 `homeConfigId`、`version`、`sections`、`degraded`、`degradeReasons`、`publishedAt` 和 `seo`。引用的内容或专题不可公开展示时，该区块局部降级并在区块和首页上返回降级原因，不得把草稿、下线、归档、删除、私有内容或后台字段泄露到公开响应。没有已发布首页时返回降级空配置，不影响其他公开读取接口。`GET /categories` 和 `GET /tags` 只返回未归档分类和标签。`GET /topics` 支持 `page`、`pageSize`、`keyword`、`visibility` 和 `sort`，`sort` 可为 `publishedAt_desc`、`updatedAt_desc`、`createdAt_desc` 和 `title_asc`，公开接口只返回 `APPROVED` 且 `PUBLIC` 的专题。`GET /seo` 按 route 返回启用 SEO，未配置或已禁用时返回默认 SEO。`GET /seo/sitemap` 支持 `type=HOME|CONTENT|TOPIC`，只输出公开可访问资源。
 
-首页区块类型为 `HERO` 时，可以带一个可选的 `story` 绘卷配置。`story` 使用 `schemaVersion=1`，字段包括 `enabled`、`edition`、`titles`、`entries` 和 `encounters`。`enabled=false` 或 `story` 缺失时，前端只渲染静态卷首和原有首页区块，不等待或猜测绘卷内容。`story` 只允许出现在 `HERO` 区块，管理端保存、预览、发布、回读和版本回滚都必须原样保留它，公开响应也只返回已发布配置中的公开字段。
+首页区块类型为 `HERO` 时，可以带一个可选的 `story` 绘卷配置。`story` 使用 `schemaVersion=1`，字段包括 `enabled`、`edition`、`titles`、`entries` 和 `encounters`。`story` 只允许出现在 `HERO` 区块，管理端保存、预览、发布、回读和版本回滚都必须原样保留它，公开响应也只返回已发布配置中的公开字段。
+
+首页首次渲染即挂载同一套昼夜绘卷、全站导航与水滴栏。`GET /api/v1/content/home` 等待中、失败、尚未发布、旧配置缺少 `story`、`HERO` 或 `story` 关闭、格式损坏时，保留美术、目录、翻页及各业务入口，不显示未发布的字幕、题名扩展、互动或印章，不挂载旧首页、不拉取旧列表。有效配置到达后在原画卷中补入内容，保持当前幕、昼夜选择和已打开的手记，空池保持无字幕。服务器概览独立更新，优先使用有地址的主线路、在线线路、首条可用地址，复制失败提供手动复制，无地址时保留状态页链接，未知状态不得显示为离线。旧数据的读写、发布及版本回滚契约不变。
 
 绘卷展示验收：启用且有效时只展示画卷与全站导航，不在卷尾重复挂载资料列表。初来提供指南，同游用服务器概览小标题区分在线、已知离线、未采集和探测未连通；详情、资源、公告及其他内容经原路由访问。卷首无随机字幕；普通幕各取一条并在同卷固定。补桥结尾仅在当次集齐日月双印且补桥后替换 F，不叠字。未下发可判定答案时不推测对错。日月长按换景，键盘可经目录设置；月相按日期估算，云量为本地画面选项，不代表实况、不请求位置。切换、补桥不产生后台写入。 有候选时日卷 B/C/D 覆盖 M、N、T 或 L，夜卷 E/F 优先至少一条 M；如一幕无 M，保留少量自由抽取以免另一幕非 M 永远不可见。与 S 完全同文的普通条目只在补桥后出现；优先避开重复主题、同幕近两条及全卷超过两条数字句，候选不足仍不跨幕。只记录实际停留的字幕 ID，旧锚点由对应幕或正式内容页承接。
 
