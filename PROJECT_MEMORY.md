@@ -14,20 +14,12 @@
 
 ## 0. 当前状态（每次接手先看这节，别照抄文档里的 commit hash）
 
-### 2026-12-29 首页绘卷第一垂直切片
+### 2026-12-30 首页绘卷 · Blockwing
 
-- `feat/ui-ink-pixel-rebuild` 已完成并推送两个首页小步：`a1d8551` 定义 `HERO.story` 契约并加入 `storyConfig` 纯解析/稳定选句；`70b4b7d` 完成 content 保存、预览、发布、公开回读的 story 校验与互动答案字段隔离。
-- 后端契约新增 2 个 story 用例，直调 Maven classworlds 在 Java 21 下运行 `BusinessCoreContentApiContractTest`：17 tests / 0 fail / 0 err；Docker Desktop 已恢复，`beiming-backend`、`beiming-postgres`、`beiming-frontend` 均 healthy。Maven 普通脚本因本机 3.8.1 安装缺 `plexus-classworlds` 启动失败，测试用直调 classworlds 兜底命令。
-- 前端已接入可选 `HERO.story`：`HomeStoryStage.tsx` 提供六幕日/夜滚动叙事、稳定字幕、目录、减效、手记和真实状态地址 CTA；缺 story、关闭、坏响应或接口失败仍回退旧 Hero 与既有资料区。生产组件不引用 `.local-docs` 原型素材，也没有新增 npm 依赖。
-- 前端专项 `homeConfig`、`storyConfig`、`HomePage` 共 3 文件 / 14 tests 全绿；`npm run build` 通过 TypeScript、Vite、tokens、web-rules；本轮文件单独 ESLint 全绿。全仓 `npm run lint` 仍有基线遗留 265 errors / 20 warnings，本轮未扩散修复。
-- 当前工作树还有未提交的前端绘卷切片：`HomePage.tsx`、`HomePage.test.tsx`、`homeStory/HomeStoryStage.tsx`、`homeConfig.ts/.test.ts`、`storyConfig.test.ts`、`homeStory.css`。下一步先做浏览器六视口验收和真实容器前端联调，再按验收结果修正，不要直接宣布首页完成。
-
-### 2026-12-29 容器联调修复
-
-- 真实容器原先一直显示旧 Hero 有两个独立原因。前端静态镜像没有自动热更新，已用 `npm run build`、`docker compose build frontend`、`docker compose up -d --force-recreate frontend` 换成新产物；后端也重新打包重建，避免旧 jar 继续运行。
-- 后端初始公开首页是 `version=0`、`NO_PUBLISHED_HOME_CONFIG`，真实 OWNER 登录后已通过浏览器会话保存并发布 `home_pub_8ed3a4dc-542f-451f-86a7-ab766bfbb023`、版本 2。公开接口实测 `sections=1`、`heroStory=true`、`degraded=false`，互动选项的 `correct` 已被公开视图移除。
-- 真实浏览器首轮仍显示旧 Hero，原因是 `frontend/src/api/modules/public.ts:getHome()` 已经由 client 解包 `{code,message,data}`，`HomePage` 却把返回的 data 再当 envelope，`readHomeStory()` 永远读不到 `sections`。已修为兼容已解包数据与 envelope，并补公开答案缺失时的 parser 测试。最终浏览器实测 `[data-testid=home-scroll-story]` 存在，页面正文含 `北冥 / 入巷 / 同渡 / 阡陌 / 减少动效 / 手记 / 把一格石头，搭成回家的路。`，控制台无错误。
-- 前端专项最终为 3 文件 / 15 tests 全绿，生产构建、tokens、web-rules 通过。最终前端容器健康，运行 bundle 为 `index-HPVJFLdK.js`。当前仍有 4 个未提交前端修复文件：`HomePage.tsx`、`HomeStoryStage.tsx`、`storyConfig.ts`、`storyConfig.test.ts`，下一步应提交并推送，再做六视口浏览器验收。
+- 本地 `127.0.0.1:18080` 已接入已发布的 `HERO.story`（本地 v4，103 条记录，101 段不同正文）。该配置属于本地内容库，不随前端构建自动发布。旧 Hero、原区块和空态仅作关闭/异常回退，不再跟在有效绘卷后面。
+- 按 12-30 新要求复用 PublicNav、WaterDropSidebar。初来收指南、资源，同游收概览与成员；旧 `#announce` 转公告页。轻点日月开手记，长按切昼夜；北京日出日落、近似月相、画中云量三者独立。补桥只替换归舟字幕，不写账号或奖励。
+- 滚动按轨道原点算，不能拿 sticky 舞台的 top 当原点。触摸松手等惯性结束再对齐；回归要测可见图层、文字透明度和右栏展开时的日月命中，不能只看 active。F10/F12 与补桥正文重复，普通池不提前展示；归舟没有 M 时不能让叩关永远只抽到 M。
+- 前序 `a1d8551` / `70b4b7d` 为内容契约与后台支持；当前不改后端。Docker 镜像复制宿主 dist；翻页修订后本地 JS `index-DToMQ2tM.js`、CSS `index-CJcd3NsN.css` 已与容器逐一核对。下一步为真机与其他浏览器复核，未部署公网。
 
 **仓库** `github.com/original2225/beiming-official-website`（PUBLIC，PR 权限 2026-12-24 起对所有人开放）
 
@@ -35,7 +27,7 @@
 |---|---|
 | 当前工作分支 | `feat/ui-ink-pixel-rebuild`（水墨为主像素为辅的前端重构，基于 `0a6b76d`） |
 | 主线 | `main`（已含 V61 之前全部后端功能） |
-| 最新提交 | `c72dd73` 第二批首页手卷与 14 个公开页棉宣 → `857e3f0` 第一批登录册 → `0a6b76d` resource DRIVE_MOUNT |
+| 绘卷开发基线 | `417d232` Blockwing 素材回归 → `628e940` 绘卷视觉 → `e3f0732` 已发布绘卷渲染 |
 | 迁移最新号 | `V61__resource_drive_mount_provider.sql`（共 61 个迁移脚本） |
 | 后端模块包 | `backend/src/main/java/cn/beiming/` 下 37 个包 |
 | 文档 | 只有 `docs/api-reference.md`（1282 行，API 唯一真源）和 `docs/system-design.md`（281 行）。`docs/rules/` 与 `docs/backend-gaps-2026-12-03.md` 花蝉 12-27 说要留着（见 §1）；新增 `docs/` 文件前必须先问花蝉 |
@@ -43,7 +35,7 @@
 **测试基线（判「有没有弄坏」就拿这两个数比）**
 
 - 后端全量 `mvn test`：**1048 tests / 0 fail / 0 err**（2026-12-26 20:54 实测，`BUILD SUCCESS`，16:36 min）
-- 前端全量 `npx vitest run` 串行：**111 文件 / 629 用例**（2026-12-27 第二批做完时）
+- 前端全量 `npm test`：**114 文件 / 652 用例**（2026-12-30 首页日月轨迹与触控翻页修订）
 - 前端构建门禁：`scripts/deploy-frontend.sh` 内含四道门禁（含 `check-web-rules`，禁 `transition: all`）
 
 **运行环境**
@@ -471,3 +463,6 @@ Dockerfile 里那道「源码 mtime 比 jar 新就拒绝打包」的守卫是对
   后端全量 1048 tests 全绿。
 - 12-27 水墨为主、像素为辅重构第一批（`857e3f0` 登录册棉宣纸叠）+ 第二批（`c72dd73` 首页手卷 +
   14 个公开页）；前端 111 文件 629 用例全绿，`index-srqyPNdf.js`。旧对话归档（7 个会话导 md 留底后软归档）。
+- 12-30 首页绘卷本地验收：日四幕、夜六幕，原导航与水滴栏、卷中手记和双印补桥。六个视口逐条试排，实测滚轮、触控模拟、旧锚点与请求失败回退。前端 114 文件 / 648 用例通过。公开 API 客户端已解包，不能再次强取 `.data`；内容未发布时先查 `NO_PUBLISHED_HOME_CONFIG`，避免误判为绘卷渲染故障。
+- 12-30 日月轨迹修订：全卷共用一个固定于视口的 StoryOrb，不能再挂到每幕或使用 --shift。系统时间按北京日出、日落划分昼夜，夜弧取相邻两日端点；缓动进度驱动抛物线，换景短弧抬升，减效直接定位。8 种视口共 128 次冻结时钟取样，翻幕坐标不变；前端全量 650 项通过。
+- 12-30 翻页修订：触摸对齐仅在滑动且页面确实位移后触发，避免「回到石桥」被旧手势拉回。横屏正文实际溢出时保留原生滚轮，否则继续翻幕。浏览器触控模拟验证日夜回卷均停在卷首，矮屏滚动长字幕时画卷不动。

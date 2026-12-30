@@ -122,13 +122,13 @@ function parseEntries(value: unknown): HomeStoryEntry[] | null {
     if (!isRecord(raw)) return null
     const entry = raw as HomeStoryEntryRaw
     if (
-      !text(entry.id) || ids.has(entry.id) ||
+      !text(entry.id) || ids.has(entry.id.trim()) ||
       !isStoryScene(entry.scene) || !isStoryKind(entry.kind) ||
-      entry.scene === 'S' && entry.kind !== 'S' ||
+      (entry.scene === 'S') !== (entry.kind === 'S') ||
       !text(entry.topic) || !text(entry.text) || entry.text.length > MAX_TEXT_LENGTH ||
       typeof entry.numbered !== 'boolean'
     ) return null
-    ids.add(entry.id)
+    ids.add(entry.id.trim())
     entries.push({
       id: entry.id.trim(),
       scene: entry.scene,
@@ -231,12 +231,54 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return result
 }
 
-export function selectCaptions(story: HomeStory, seed: number): SelectedCaptions {
+// The order is random, the search is bounded. A short pool may relax variety,
+// never the scene or the separation between ordinary and secret endings.
+export function selectCaptions(story: HomeStory, seed: number, recent: string[] = []): SelectedCaptions {
   const random = seededRandom(seed)
-  const result = Object.fromEntries(STORY_SCENES.map((scene) => [scene, [] as HomeStoryEntry[]])) as SelectedCaptions
-  for (const scene of STORY_SCENES) {
-    const candidates = story.entries.filter((entry) => entry.scene === scene)
-    result[scene] = shuffled(candidates, random).slice(0, 1)
+  const secret = new Set(story.entries.filter(item => item.scene === 'S').map(item => item.text))
+  const result = {} as SelectedCaptions
+  const pools = STORY_SCENES.map(scene => {
+    result[scene] = []
+    return shuffled(story.entries.filter(item => item.scene === scene && (scene === 'S' || !secret.has(item.text))), random)
+  })
+  const ordinary = pools.slice(0, 5)
+  const days = shuffled(['MNT', 'MTN', 'NMT', 'NTM', 'TMN', 'TNM'], random)
+  // V2 has no F mechanism. A strict E/F pair would suppress most E lines forever.
+  const limited = ordinary.slice(3).some(pool => !pool.some(item => item.kind === 'M'))
+  const nights = limited && random() < 0.3 ? ['**'] : shuffled(['MT', 'MN', 'ML', 'NM', 'TM', 'LM', 'MM'], random)
+  // T is the creative slot (造景 or 街坊) during the day.
+  const matches = (item: HomeStoryEntry, slot: string, i: number) =>
+    slot === '*' || item.kind === slot || (i < 3 && slot === 'T' && item.kind === 'L')
+  const patterns = days.flatMap(day => nights.map(night => day + night))
+  const ranked = patterns.map(pattern => {
+    const score = ordinary.filter((pool, i) => pool.some(item => matches(item, pattern[i], i))).length
+    return { pattern, score }
+  }).sort((a, b) => b.score - a.score)
+  const chosen: HomeStoryEntry[] = []
+  let best = Infinity
+  for (const { pattern, score } of ranked) {
+    if (score < ranked[0].score || best === 0) break
+    const trial: HomeStoryEntry[] = []
+    let penalty = 0
+    for (const [i, pool] of ordinary.entries()) {
+      if (!pool.length) continue
+      const typed = pool.filter(item => matches(item, pattern[i], i))
+      const cost = (item: HomeStoryEntry) => Number(recent.includes(item.id)) +
+        4 * Number(trial.some(other => other.topic === item.topic)) +
+        8 * Number(item.numbered && trial.filter(other => other.numbered).length >= 2)
+      const options = typed.length ? typed : pool
+      const pick = options.reduce((a, b) => cost(b) < cost(a) ? b : a)
+      penalty += cost(pick)
+      trial.push(pick)
+    }
+    if (penalty < best) {
+      best = penalty
+      chosen.splice(0, chosen.length, ...trial)
+    }
   }
+  for (const item of chosen) result[item.scene] = [item]
+  const endings = pools[5]
+  const ending = endings.find(item => !recent.includes(item.id)) ?? endings[0]
+  if (ending) result.S = [ending]
   return result
 }

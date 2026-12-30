@@ -1,5 +1,5 @@
 /**
- * 官网首页 — 本白棉宣 · 淡墨手卷（2026-12-27 花蝉定稿「水墨为主、像素为辅」重构第二批）
+ * 官网首页 — 已发布绘卷使用全屏画卷与全站导航；以下是静态回退口径。
  *
  * 口径：
  *   · 首屏「北冥」几何居中（字距负右 margin 抵消偏移；朱砂小印绝对定位脱流，不参与行宽）；
@@ -9,7 +9,7 @@
  *     各区块空态文案全部保持原契约（HomePage.test.tsx 锁定）。
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { PublicNav } from '../../components/layout/PublicNav'
@@ -501,10 +501,14 @@ export function HomePage() {
   const { data: homeData, run: loadHome } = useRequest<unknown>()
   const { data: serverData, run: loadServer } = useRequest<ServerStatusSummary>()
   const [copiedAddress, setCopiedAddress] = useState(false)
+  const copyTimer = useRef<number | undefined>(undefined)
+  const [resolved, setResolved] = useState(false)
 
   useEffect(() => {
-    loadHome(() => pub.getHome())
+    let alive = true
+    void loadHome(() => pub.getHome()).then(() => { if (alive) setResolved(true) })
     loadServer(() => pub.getServerOverview())
+    return () => { alive = false; window.clearTimeout(copyTimer.current) }
   }, [loadHome, loadServer])
 
   const story = useMemo(() => {
@@ -512,17 +516,29 @@ export function HomePage() {
     const envelope = homeData as { data?: unknown }
     return readHomeStory(envelope.data ?? homeData)
   }, [homeData])
+  const lines = serverData?.lines.filter((item) => item.address?.trim()) ?? []
+  const address = (lines.find((item) => item.primary) ?? lines.find((item) => item.online) ?? lines[0])?.address
   const copyStoryAddress = async () => {
-    const line = serverData?.lines.find((item) => item.primary) ?? serverData?.lines.find((item) => item.online) ?? serverData?.lines[0]
-    if (!line?.address) return
+    if (!address) return
     try {
-      await navigator.clipboard.writeText(line.address)
+      await navigator.clipboard.writeText(address)
       setCopiedAddress(true)
-      window.setTimeout(() => setCopiedAddress(false), 1800)
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopiedAddress(false), 1800)
     } catch {
-      window.prompt('复制服务器地址', line.address)
+      window.prompt('复制服务器地址', address)
     }
   }
+
+  if (story) return (
+    <div className="paper-light bm-home">
+      <a href="#main-content" className="skip-link">跳到主内容</a>
+      <PublicNav />
+      <main id="main-content" tabIndex={-1}>
+        <HomeStoryStage story={story} server={serverData} address={address} copied={copiedAddress} onCopyAddress={copyStoryAddress} />
+      </main>
+    </div>
+  )
 
   return (
     <div className="paper-light relative min-h-screen bg-[#F1F0EB] text-text-primary">
@@ -532,12 +548,12 @@ export function HomePage() {
       {/* 首页不走 AppShell，跳过链接单独挂一份 */}
       <a href="#main-content" className="skip-link">跳到主内容</a>
 
-      {!story && isAuthenticated ? (
+      {isAuthenticated ? (
         <>
           <PublicNav sticky />
           <WaterDropSidebar />
         </>
-      ) : !story ? (
+      ) : (
         <nav className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-ink/10 bg-cotton-100/85 px-6 backdrop-blur-md">
           <Link to={ROUTES.HOME} className="flex items-center gap-2 font-display text-h4 text-ink">
             <span aria-hidden="true" className="pixel-seal-dot" />
@@ -560,7 +576,7 @@ export function HomePage() {
             </button>
           </div>
         </nav>
-      ) : null}
+      )}
 
       <AuthBook
         open={authOpen}
@@ -570,7 +586,8 @@ export function HomePage() {
       />
 
       <main id="main-content" tabIndex={-1} className="relative z-10">
-        {story ? <HomeStoryStage story={story} onCopyAddress={copyStoryAddress} address={serverData?.lines.find((item) => item.primary)?.address ?? serverData?.lines.find((item) => item.online)?.address ?? serverData?.lines[0]?.address} copied={copiedAddress} onLogin={openLogin} isAuthenticated={isAuthenticated} /> : <HeroSection data={serverData} />}
+        <HeroSection data={serverData} />
+        {resolved && <>
         <div className="mx-auto max-w-6xl px-6">
           <div className="h-px w-full bg-[color:var(--guide-rule)]" />
         </div>
@@ -579,8 +596,9 @@ export function HomePage() {
         <GuidesResourcesBlock />
         <MembersBlock />
         <ActivityChangelogBlock />
+        </>}
       </main>
-      <FooterBlock />
+      {resolved && <FooterBlock />}
     </div>
   )
 }

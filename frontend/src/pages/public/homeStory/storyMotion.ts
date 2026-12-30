@@ -6,7 +6,7 @@ export function paint(stage: HTMLElement, night: boolean, reduced: boolean, posi
   if (stage.dataset.active !== String(active)) stage.dataset.active = String(active)
   stage.querySelectorAll<HTMLElement>('section').forEach((panel, index) => {
     const distance = progress - index
-    const hidden = reduced ? active !== index : Math.abs(distance) >= 1
+    const hidden = reduced ? active !== index : Math.abs(distance) >= 0.999
     if (panel.hidden !== hidden) panel.hidden = hidden
     if (panel.inert !== (active !== index)) panel.inert = active !== index
     if (panel.getAttribute('aria-hidden') !== String(active !== index)) panel.setAttribute('aria-hidden', String(active !== index))
@@ -20,6 +20,11 @@ export function paint(stage: HTMLElement, night: boolean, reduced: boolean, posi
     panel.style.setProperty('--veil', String(out))
     panel.style.setProperty('--words', String((1 - out) * ease((text - 0.19) / 0.74)))
     panel.style.setProperty('--late', String((1 - out) * ease((text - 0.39) / 0.61)))
+    panel.querySelectorAll<HTMLElement>('.bm-title img').forEach((glyph, order) => {
+      const ink = reduced ? 1 : ease((distance + 0.63 - order * 0.11) / 0.39)
+      glyph.style.opacity = String(ink)
+      glyph.style.clipPath = `inset(0 0 ${(1 - ink) * 100}% 0)`
+    })
   })
   const flightLayer = stage.querySelector<HTMLElement>('.bm-flight')
   if (flightLayer) fly(flightLayer, flight)

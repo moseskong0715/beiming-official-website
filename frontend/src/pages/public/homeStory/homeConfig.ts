@@ -26,7 +26,7 @@ export function readHomeStory(data: unknown): HomeStory | null {
   const sections = data.sections
   if (!Array.isArray(sections)) return null
   const hero = sections.find((section): section is Record<string, unknown> =>
-    isRecord(section) && section.type === 'HERO',
+    isRecord(section) && section.type === 'HERO' && section.enabled !== false,
   )
   if (!hero) return null
   return parseStory(hero.story) ?? null

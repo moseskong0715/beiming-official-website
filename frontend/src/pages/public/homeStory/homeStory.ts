@@ -1,12 +1,12 @@
 import { ROUTES as R } from '../../../constants/routes'
 
 export const chapters = [
-  { key: 'A', title: '北冥', place: '一格成桥', text: '山水之间，自有江湖', links: [['查看服务器状态', R.SERVER_STATUS], ['新手入门', R.GUIDES]] },
-  { key: 'B', title: '初来', place: '雪巷拾级', text: '循着灯火进巷。\n选好原版群组服或整合包，跟着指南出发。', links: [['新手指南', R.GUIDES], ['资源下载', R.RESOURCES]] },
+  { key: 'A', title: '北冥', place: '一格成桥', text: '山水之间，自有江湖', links: [] },
+  { key: 'B', title: '初来', place: '雪巷拾级', text: '循着灯火进巷。\n选好原版群组服或整合包，跟着指南出发。', links: [['资源下载', R.RESOURCES]] },
   { key: 'C', title: '同游', place: '海下有鲲', text: '港口的灯，一盏一盏都是人点的。', links: [['认识成员', R.MEMBERS], ['走进社区', R.BOARDS]] },
   { key: 'D', title: '共建', place: '匠人舆图', text: '一人筑屋，百人成城。\n沿着矿轨，为你的第一块方石找个落脚处。', links: [['世界地图', R.MAP], ['活动日程', R.CALENDAR]] },
   { key: 'E', title: '叩关', place: '山门初开', text: '白日走到尽头的路，入夜又开了一扇门。', links: [['近期活动', R.ACTIVITIES], ['公告', R.ANNOUNCEMENTS]] },
-  { key: 'F', title: '归舟', place: '灯下归舟', text: '桥上少的那一格，\n等你明天来补。', links: [['回到石桥', '#status'], ['走进社区', R.BOARDS]] },
+  { key: 'F', title: '归舟', place: '灯下归舟', text: '桥上少的那一格，\n等你明天来补。', links: [['走进社区', R.BOARDS]] },
 ] as const
 
 export const getStoryScenes = (night: boolean) => chapters.slice(0, night ? 6 : 4)
@@ -33,7 +33,7 @@ export function getBeijingSunWindow(date: Date) {
   return { sunrise, sunset, minute, dark: minute < sunrise || minute >= sunset }
 }
 
-export const keepNight = (wasNight: boolean, dark: boolean, progress: number) => wasNight && !dark && progress > 3
+export const keepNight = (wasNight: boolean, dark: boolean, progress: number) => wasNight && !dark && progress > 3.001
 export function frame(raw: number, night: boolean, reduced: boolean) {
   const progress = Math.max(0, Math.min(night ? 5 : 3, raw))
   const active = Math.round(progress)

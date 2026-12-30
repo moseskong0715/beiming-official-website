@@ -29,6 +29,7 @@ describe('首页公开配置读取', () => {
   })
 
   it('坏响应和关闭绘卷都安静降级', () => {
+    expect(readHomeStory({ sections: [{ type: 'HERO', enabled: false, story }] })).toBeNull()
     expect(readHomeConfig(undefined)).toBeNull()
     expect(readHomeStory({ sections: [{ type: 'HERO', story: { ...story, enabled: false } }] })).toBeNull()
     expect(readHomeStory({ sections: [{ type: 'HERO', story: { ...story, schemaVersion: 99 } }] })).toBeNull()
