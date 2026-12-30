@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.HexFormat;
+import java.util.regex.Pattern;
 
 @Configuration
 class ContentModule {
@@ -1225,6 +1226,9 @@ class ContentPostgresPersistence implements ContentPersistence {
 }
 
 class ContentStore {
+
+    // 字幕文案的纯文本检测按「包含」判定；写成整串匹配会放行夹在句子里的标签与外链。
+    private static final Pattern UNSAFE_TEXT = Pattern.compile("<[^>]*>|(?i)(javascript|data|vbscript):|https?://");
 
     /**
      * 从正式库读回分类、标签、内容、版本历史、专题、首页配置与 SEO。
@@ -2591,6 +2595,9 @@ class ContentStore {
             section.put("items", visibleItems);
             if ("HERO".equals(type) && section.get("story") instanceof Map<?, ?> story) {
                 section.put("story", publicStoryView(story, false));
+            } else {
+                // 非 HERO 区块不允许携带 story；历史配置里若有遗留也必须在公开侧剥掉，避免后台字段透传。
+                section.remove("story");
             }
             section.put("degraded", degraded);
             section.put("degradeReason", degraded ? "REFERENCE_UNAVAILABLE" : null);
@@ -2650,9 +2657,10 @@ class ContentStore {
 
     private void validateHomeStories(List<Map<String, Object>> sections) {
         for (Map<String, Object> section : sections) {
-            if (!"HERO".equals(String.valueOf(section.get("type")))) continue;
             Object raw = section.get("story");
             if (raw == null) continue;
+            // story 只允许挂在 HERO 区块；其它区块夹带时不能静默跳过，否则会让未校验的绘卷随首页公开。
+            if (!"HERO".equals(String.valueOf(section.get("type")))) invalidStory();
             Map<String, Object> story = map(raw);
             if (Boolean.FALSE.equals(story.get("enabled"))) continue;
             if (!Objects.equals(story.get("schemaVersion"), 1) || !textField(story.get("edition"))) invalidStory();
@@ -2672,7 +2680,8 @@ class ContentStore {
                 String kind = textValue(entry.get("kind"));
                 if (id == null || !ids.add(id) || !Set.of("B", "C", "D", "E", "F", "S").contains(scene)
                         || !Set.of("M", "N", "T", "L", "S").contains(kind)
-                        || ("S".equals(scene) && !"S".equals(kind))
+                        // 补桥结尾只能出现在 S 幕；普通幕带 kind=S 会让补桥句混进日常池。
+                        || !Objects.equals("S".equals(scene), "S".equals(kind))
                         || !textField(entry.get("topic")) || !textField(entry.get("text"))
                         || String.valueOf(entry.get("text")).length() > 80
                         || !(entry.get("numbered") instanceof Boolean)) invalidStory();
@@ -2708,7 +2717,7 @@ class ContentStore {
     }
 
     private boolean textField(Object value) {
-        if (!(value instanceof String text) || text.isBlank() || text.matches(".*<[^>]*>|(?i)(javascript|data|vbscript):|https?://.*")) return false;
+        if (!(value instanceof String text) || text.isBlank() || UNSAFE_TEXT.matcher(text).find()) return false;
         return true;
     }
 

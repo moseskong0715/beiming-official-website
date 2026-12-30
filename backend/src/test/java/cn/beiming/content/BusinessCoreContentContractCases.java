@@ -585,6 +585,39 @@ abstract class BusinessCoreContentContractCases {
         unsafeSection.put("story", unsafeStory);
         unsafe.put("sections", List.of(unsafeSection));
         performJson(post("/api/v1/content/admin/home/preview").header("Authorization", bearer("helper-token")), unsafe, 400, 40001);
+
+        // 文本安全检测必须按「包含」判定：非整串的标签、外链和脚本伪协议同样必须拒绝。
+        for (String smuggled : List.of("<b>x</b> 尾巴", "檐下的雪 <br> 化了", "看 https://example.com 吧", "javascript:void(0)")) {
+            Map<String, Object> partially = storyHomeBody(null);
+            Map<String, Object> partiallySection = new java.util.LinkedHashMap<>((Map<String, Object>) ((List<?>) partially.get("sections")).get(0));
+            Map<String, Object> partiallyStory = new java.util.LinkedHashMap<>((Map<String, Object>) partiallySection.get("story"));
+            List<Map<String, Object>> partiallyEntries = new java.util.ArrayList<>((List<Map<String, Object>>) partiallyStory.get("entries"));
+            partiallyEntries.set(0, new java.util.LinkedHashMap<>(partiallyEntries.get(0)));
+            partiallyEntries.get(0).put("text", smuggled);
+            partiallyStory.put("entries", partiallyEntries);
+            partiallySection.put("story", partiallyStory);
+            partially.put("sections", List.of(partiallySection));
+            performJson(put("/api/v1/content/admin/home").header("Authorization", bearer("admin-token")), partially, 400, 40001);
+        }
+
+        // 普通幕不得携带兼作补桥结尾的 kind=S；scene 与 kind 的 S 必须同真同假。
+        Map<String, Object> misplacedEnding = storyHomeBody(null);
+        Map<String, Object> endingSection = new java.util.LinkedHashMap<>((Map<String, Object>) ((List<?>) misplacedEnding.get("sections")).get(0));
+        Map<String, Object> endingStory = new java.util.LinkedHashMap<>((Map<String, Object>) endingSection.get("story"));
+        List<Map<String, Object>> endingEntries = new java.util.ArrayList<>((List<Map<String, Object>>) endingStory.get("entries"));
+        endingEntries.set(0, new java.util.LinkedHashMap<>(endingEntries.get(0)));
+        endingEntries.get(0).put("kind", "S");
+        endingStory.put("entries", endingEntries);
+        endingSection.put("story", endingStory);
+        misplacedEnding.put("sections", List.of(endingSection));
+        performJson(put("/api/v1/content/admin/home").header("Authorization", bearer("admin-token")), misplacedEnding, 400, 40001);
+
+        // story 只允许挂在 HERO 区块；非 HERO 区块夹带 story 必须拒绝，不能静默跳过。
+        Map<String, Object> wrongSection = storyHomeBody(null);
+        Map<String, Object> nonHero = new java.util.LinkedHashMap<>(homeSection("side-story", "FEATURED_ARTICLES", "侧栏"));
+        nonHero.put("story", ((Map<String, Object>) ((List<?>) wrongSection.get("sections")).get(0)).get("story"));
+        wrongSection.put("sections", List.of(nonHero));
+        performJson(post("/api/v1/content/admin/home/preview").header("Authorization", bearer("helper-token")), wrongSection, 400, 40001);
     }
 
     @Test
@@ -832,7 +865,7 @@ abstract class BusinessCoreContentContractCases {
                         mapOf("id", "C01", "scene", "C", "kind", "N", "topic", "同渡", "text", "只记得同船人的游戏ID？在北冥成员名录里也能搜。", "numbered", false),
                         mapOf("id", "D01", "scene", "D", "kind", "T", "topic", "阡陌", "text", "两家院墙各退一格，小巷就能并肩过了。", "numbered", false),
                         mapOf("id", "E01", "scene", "E", "kind", "L", "topic", "夜行", "text", "半夜听见隔壁还在敲石头。", "numbered", false),
-                        mapOf("id", "F01", "scene", "F", "kind", "S", "topic", "补桥", "text", "桥通了，今晚只管坐船看月亮。", "numbered", false)
+                        mapOf("id", "F01", "scene", "F", "kind", "L", "topic", "归舟", "text", "桥通了，今晚只管坐船看月亮。", "numbered", false)
                 ),
                 "encounters", List.of(mapOf(
                         "id", "sun-sign", "mark", "sun", "title", "指路印", "question", "朋友初来北冥，想在巷口写下去石桥的路。手里该拿什么？",
