@@ -19,7 +19,9 @@
 - 本地 `127.0.0.1:18080` 已接入已发布的 `HERO.story`（本地 v4，103 条记录，101 段不同正文）。该配置属于本地内容库，不随前端构建自动发布。旧 Hero、原区块和空态仅作关闭/异常回退，不再跟在有效绘卷后面。
 - 按 12-30 新要求复用 PublicNav、WaterDropSidebar。初来收指南、资源，同游收概览与成员；旧 `#announce` 转公告页。轻点日月开手记，长按切昼夜；北京日出日落、近似月相、画中云量三者独立。补桥只替换归舟字幕，不写账号或奖励。
 - 滚动按轨道原点算，不能拿 sticky 舞台的 top 当原点。触摸松手等惯性结束再对齐；回归要测可见图层、文字透明度和右栏展开时的日月命中，不能只看 active。F10/F12 与补桥正文重复，普通池不提前展示；归舟没有 M 时不能让叩关永远只抽到 M。
-- 前序 `a1d8551` / `70b4b7d` 为内容契约与后台支持；当前不改后端。Docker 镜像复制宿主 dist；翻页修订后本地 JS `index-DToMQ2tM.js`、CSS `index-CJcd3NsN.css` 已与容器逐一核对。下一步为真机与其他浏览器复核，未部署公网。
+- 前序 `a1d8551` / `70b4b7d` 为内容契约与后台支持；Docker 镜像复制宿主 dist；翻页修订后本地 JS `index-DToMQ2tM.js`、CSS `index-CJcd3NsN.css` 已与容器逐一核对。下一步为真机与其他浏览器复核，未部署公网。
+- 12-30 漏洞修复（后端 3 处，对应 `BusinessCoreContentContractCases.homeStoryValidationContract` 新增 4 组用例）：字幕 `text`/`topic`/`titles` 的纯文本检测原先用 `String.matches` 全串匹配，句子里夹 `**<b>x</b> 尾巴**`/外链会放行，改为 `Pattern.find` 包含判定；普通幕 `kind=S` 原先放行、与前端 `parseHomeStory` 和 api-reference「S 只能属于 S 幕」冲突，改为 `scene` 与 `kind` 的 S 必须同真同假；`story` 原先只在 HERO 校验、非 HERO 区块夹带会绕过校验且公开侧原样透传，改为保存/预览 400/40001 + `homeView` 剥掉非 HERO 的 `story`。契约测试夹具 `F01 kind=S` 同步改 `L`。
+- 文案池入库：`scripts/home-story-v2.seed.json`（103 条，与 12-30 `北冥绘卷-巷陌与人家-大容量文案池V2.md` 逐条一致）+ `scripts/seed-home-story.py`（本地 `check()` 同口径校验 → PUT 草稿 → PATCH 发布 → 公开回读条数），`--token` 需 OWNER/ADMIN 令牌，`--dry-run` 只预览。重复跑用内容哈希做 `idempotencyKey`，不会产生新版本。
 
 **仓库** `github.com/original2225/beiming-official-website`（PUBLIC，PR 权限 2026-12-24 起对所有人开放）
 
