@@ -6,7 +6,7 @@ import type { getStoryScenes } from './homeStory'
 
 interface BookProps {
   book: RefObject<HTMLDialogElement | null>
-  story: HomeStory
+  story: HomeStory | null
   scenes: ReturnType<typeof getStoryScenes>
   active: number
   go: (index: number) => void
@@ -57,10 +57,10 @@ export function StoryBook(props: BookProps) {
   const { book, story, night, mode, weather, scenes, bridge } = props
   const [seals, setSeals] = useState({ sun: false, moon: false })
   const mark = night ? 'moon' : 'sun'
-  const entry = story.encounters.find(item => item.mark === mark) ?? story.encounters.find(item => item.mark === 'book')
+  const entry = story?.encounters.find(item => item.mark === mark) ?? story?.encounters.find(item => item.mark === 'book')
   const collect = () => setSeals(previous => ({ ...previous, [mark]: true }))
   const jump = (index: number) => { book.current?.close(); props.go(index) }
-  const hasEnding = story.entries.some(item => item.scene === 'S')
+  const hasEnding = story?.entries.some(item => item.scene === 'S')
   return (
     <dialog ref={book} className="bm-book" aria-label="卷中手记" data-native-scroll="">
       <button className="bm-close" onClick={() => book.current?.close()}>合卷 ×</button>
@@ -76,7 +76,7 @@ export function StoryBook(props: BookProps) {
       <h3>卷中目录</h3>
       <div className="bm-index">
         {scenes.map((scene, index) => <button key={scene.key} aria-current={props.active === index} onClick={() => jump(index)}>
-          {scene.title} · {story.titles[scene.key] === scene.title ? scene.place : story.titles[scene.key] || scene.place}
+          {scene.title} · {story?.titles[scene.key] === scene.title ? scene.place : story?.titles[scene.key] || scene.place}
         </button>)}
       </div>
       {entry && <Note key={entry.id + mark} entry={entry} collect={collect} />}

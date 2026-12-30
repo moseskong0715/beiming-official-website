@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { selectCaptions, STORY_SCENES, type HomeStory, type SelectedCaptions } from './storyConfig'
 
@@ -19,23 +19,26 @@ function history(): History {
   } catch { return memory }
 }
 
-export function useCaptions(story: HomeStory, active: number, bridge: boolean) {
+export function useCaptions(story: HomeStory | null, active: number, bridge: boolean) {
   const { key } = useLocation()
-  const [visit] = useState(() => {
+  const [seed] = useState(() => Math.floor(Math.random() * 0xffffffff))
+  const visit = useMemo(() => {
+    if (!story) return null
     const pool = JSON.stringify([story.edition, story.entries])
     const cached = visits.get(key)
     if (cached?.pool === pool) return cached
     const seen = history()
     const recent = STORY_SCENES.flatMap(scene => seen[scene] ?? [])
-    const selected = selectCaptions(story, Math.floor(Math.random() * 0xffffffff), recent)
+    const selected = selectCaptions(story, seed, recent)
     return { pool, selected }
-  })
+  }, [key, story, seed])
   useEffect(() => {
+    if (!visit) return
     visits.set(key, visit)
     if (visits.size > 12) visits.delete(visits.keys().next().value!)
   }, [key, visit])
   useEffect(() => {
-    if (active === 0) return
+    if (!visit || active === 0) return
     const scene = bridge && active === 5 ? 'S' : STORY_SCENES[active - 1]
     const id = visit.selected[scene]?.[0]?.id
     if (!id) return
@@ -47,5 +50,5 @@ export function useCaptions(story: HomeStory, active: number, bridge: boolean) {
     }, 850)
     return () => window.clearTimeout(timer)
   }, [active, bridge, visit])
-  return visit.selected
+  return visit?.selected
 }
