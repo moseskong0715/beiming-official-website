@@ -422,8 +422,10 @@ export function ExamTakePage() {
         await run(() => getExamPaper(sessionId) as Promise<ExamPaper>)
       } else {
         await flushDraft()
-        const paused = await pauseExam(sessionId, { idempotencyKey: newIdempotencyKey() }) as { data?: ExamPaper }
-        setPausedAt(paused?.data?.pausedAt ?? new Date().toISOString())
+        const paused = (await pauseExam(sessionId, { idempotencyKey: newIdempotencyKey() })) as
+          | (ExamPaper & { data?: ExamPaper })
+          | null
+        setPausedAt(paused?.pausedAt ?? paused?.data?.pausedAt ?? new Date().toISOString())
       }
     } catch (e: unknown) {
       setFailure(

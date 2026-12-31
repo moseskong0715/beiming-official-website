@@ -714,5 +714,30 @@ describe('进服全流程状态矩阵', () => {
     expect(screen.queryByRole('button', { name: '开始考试' })).toBeNull()
     expect(screen.getByRole('link', { name: /查看我的档案/ }).getAttribute('href')).toBe('/me/profile')
   })
+
+  it('通用卷未通过且未授权重考时：仍允许立即重考（按钮不禁用）', async () => {
+    currentRole = 'USER'
+    getCurrentWhitelistApplication.mockResolvedValue(null)
+    getOnboardingProgress.mockResolvedValue(mkSteps({}))
+    getMyExamSessions.mockResolvedValue(mkSessions([
+      { sessionId: 's-g-fail', stage: 'GENERAL', status: 'AUTO_FAILED', result: 'FAILED',
+        retakeAuthorized: false, createdAt: '2026-12-13T09:00:00Z' },
+    ]))
+    render(<MemoryRouter><ExamPage /></MemoryRouter>)
+    const btn = await screen.findByRole('button', { name: '开始考试' })
+    expect((btn as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('白名单申请缺 reviewDirection 时回落读取 onboarding.reviewDirection', async () => {
+    currentRole = 'USER'
+    getCurrentWhitelistApplication.mockResolvedValue(null)
+    getOnboardingProgress.mockResolvedValue({
+      ...mkSteps({ GENERAL_EXAM_PASSED: 'COMPLETED', DIRECTION_SELECTED: 'COMPLETED' }),
+      serverType: 'SURVIVAL',
+      reviewDirection: 'REDSTONE',
+    } as never)
+    render(<MemoryRouter><ExamPage /></MemoryRouter>)
+    expect(await screen.findByText('原版生电服 · 红石')).toBeTruthy()
+  })
 })
 })

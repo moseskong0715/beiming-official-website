@@ -354,9 +354,9 @@ export const supplementExam = (sessionId: string, body: unknown) => patch<unknow
 /** 考试暂停 / 继续（2026-12-26 花蝉：「暂时退出答题台应该给予暂停考试时间」）。
  *  暂停时后端只记 pausedAt，恢复时把暂停时长补回 expiresAt。 */
 export const pauseExam = (sessionId: string, body: unknown) =>
-  post<unknown>(`/api/v1/exams/me/sessions/${sessionId}/pause`, body)
+  post<unknown>(ep.exam.meSessionPause(sessionId), body)
 export const resumeExam = (sessionId: string, body: unknown) =>
-  post<unknown>(`/api/v1/exams/me/sessions/${sessionId}/resume`, body)
+  post<unknown>(ep.exam.meSessionResume(sessionId), body)
 export const getExamResult = (sessionId: string) => get<unknown>(ep.exam.meSessionResult(sessionId))
 
 // ── 阅卷人申请（花蝉 2026-12-14 定）──

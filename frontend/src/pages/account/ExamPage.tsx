@@ -245,7 +245,7 @@ export function ExamPage({ standalone = false }: ExamPageProps = {}) {
    * 考生报的方向。空串 = 还没选（后端在 DIRECTION_SELECTED 之前给 profile 的默认值）。
    * GENERAL 是整合包/未分流玩家的通用方向，不算具体方向，按「未选」处理。
    */
-  const reviewDirection = application?.reviewDirection ?? ''
+  const reviewDirection = application?.reviewDirection ?? onboarding?.reviewDirection ?? ''
   /**
    * 方向中文名。GENERAL 是整合包/未分流玩家的通用值，不算具体方向，按「未选」处理。
    * 这两个常量必须定义在 steps 之前 —— steps 的分流清单要用它们。
@@ -426,9 +426,12 @@ export function ExamPage({ standalone = false }: ExamPageProps = {}) {
 
 
 
-  /** 没过且没放行：按钮直接禁用，别等人点了才吃 409/43916。 */
+  /** 方向卷没过且没放行：按钮直接禁用，别等人点了才吃 409/43916。通用卷全客观，未过可直接重考。 */
   const retakeBlocked =
-    !currentSession && recentSession?.result === 'FAILED' && !recentSession.retakeAuthorized
+    !currentSession &&
+    recentSession?.result === 'FAILED' &&
+    recentSession.stage !== 'GENERAL' &&
+    !recentSession.retakeAuthorized
 
   /**
    * 开一场考试。卷子拿回来后不在考核台展开 —— 跳到独立答题页（花蝉 2026-12-14：
@@ -762,7 +765,7 @@ export function ExamPage({ standalone = false }: ExamPageProps = {}) {
                 }
                 className="shrink-0 rounded-md bg-rice-50 px-5 py-2 font-display text-sm text-indigo transition-opacity hover:opacity-90"
               >
-                {nextAction.label}　→
+                {nextAction.label} →
               </Link>
             )}
           </div>
@@ -806,7 +809,7 @@ export function ExamPage({ standalone = false }: ExamPageProps = {}) {
           <h2 className="font-display text-sm text-indigo">考试须知</h2>
           <ol className="mt-3 space-y-2.5">
             {[
-              ['一', '时长与题量以卷面为准，自发卷起计时；中途离开、断线都不暂停。'],
+              ['一', '时长与题量以卷面为准，自发卷起计时；中途暂离可点「暂时离开」暂停计时（不暂停连考场次除外）。'],
               ['二', '在线作答，一次交卷，交卷后不能修改；没作答的题按 0 分计。'],
               ['三', '客观题自动判分，主观题由管理员或协助者复核后出结果。'],
               ['四', '未通过可看批阅意见；重考要等管理员放行，放行后即可再考。'],
